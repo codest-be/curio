@@ -8,10 +8,10 @@ const curio = resolve(Bun.argv[2] ?? "");
 const root = mkdtempSync(join(tmpdir(), "curio smoke-"));
 const ws = join(root, "my reading");
 let title = "First tide";
-const feed = Bun.serve({
+const feed: ReturnType<typeof Bun.serve> = Bun.serve({
   port: 0,
   hostname: "127.0.0.1",
-  fetch: () => new Response(`<rss version="2.0"><channel><title>Harbour</title><item><title>${title}</title><link>https://harbour.example/${encodeURIComponent(title)}</link><pubDate>${new Date().toUTCString()}</pubDate><description>${"The boats come in with the tide. ".repeat(8)}</description></item></channel></rss>`, { headers: { "content-type": "application/rss+xml" } }),
+  fetch: (req) => new URL(req.url).pathname !== "/feed" ? new Response(`<html><body><nav>menu</nav><article><h1>${title}</h1><p>${"The boats come in with the tide. ".repeat(100)}</p></article></body></html>`, { headers: { "content-type": "text/html" } }) : new Response(`<rss version="2.0"><channel><title>Harbour</title><item><title>${title}</title><link>http://127.0.0.1:${feed.port}/${encodeURIComponent(title)}</link><pubDate>${new Date().toUTCString()}</pubDate><description>${"The boats come in with the tide. ".repeat(8)}</description></item></channel></rss>`, { headers: { "content-type": "application/rss+xml" } }),
 });
 
 async function run(...args: string[]) {
@@ -39,6 +39,7 @@ try {
     check(`builds a page with "${next}"`, up.code === 0 && page().includes(next), up.text);
   }
   check("claude gets every argument and the text whole", page().includes("Told by the stand-in – é ok."), (await run("up", "--dir", ws)).text);
+  check("reads the article's own page when the feed gives a teaser", page().includes("4 min"), page().slice(-3000));
   check("keeps the font files", existsSync(join(ws, "site", "assets", "fonts", "piazzolla-latin.woff2")));
   check("doctor reads the rules", (await run("doctor", "--dir", ws)).text.includes("cap 10"));
   const asks = await run("setup");

@@ -2,7 +2,7 @@ import type { Database } from "bun:sqlite";
 import { Readability } from "@mozilla/readability";
 import { parseHTML } from "linkedom";
 import { itemId } from "./canonical.ts";
-import { clip, decodeFeed, htmlToText, oneLine, parseFeed, type FeedEntry } from "./feed.ts";
+import { clip, decodeFeed, htmlToText, oneLine, parseFeed, type FeedEntry, readingMinutes } from "./feed.ts";
 import { blockedHost, guardedFetch, NetError } from "./net.ts";
 import type { FetchReport, Item, Source } from "./types.ts";
 
@@ -160,7 +160,7 @@ async function pageText(item: Item): Promise<string | null> {
 export async function fillTeasers(db: Database, items: Item[]): Promise<void> {
   const byHost = new Map<string, Item[]>();
   for (const i of items.filter(needsPage)) byHost.set(hostOf(i.url), [...(byHost.get(hostOf(i.url)) ?? []), i]);
-  const update = db.query("update items set text = ?, teaser = ? where id = ?");
+  const update = db.query("update items set text = ?, teaser = ?, minutes = ? where id = ?");
   await pool([...byHost.values()], async (list) => {
     for (const item of list) {
       let page: string | null;
@@ -175,7 +175,8 @@ export async function fillTeasers(db: Database, items: Item[]): Promise<void> {
       if (!ok) continue;
       item.text = page.slice(0, 20_000);
       item.teaser = clip(oneLine(page), 300);
-      update.run(item.text, item.teaser, item.id);
+      item.minutes = readingMinutes(words(page).length);
+      update.run(item.text, item.teaser, item.minutes, item.id);
     }
   });
 }

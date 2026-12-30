@@ -16,7 +16,18 @@ This runs `curio up` at 06:30 and 12:30. The day is picked once, in the first ru
 Without systemd, `curio schedule on` prints the line for cron. Curio never overwrites a schedule it did not make. On a Mac it also runs right after `curio schedule on` and each time you log in; that is safe, because a day is picked once.
 
 - Two runs cannot overlap: a second `curio up` in the same workspace stops with exit code 3.
-- `curio doctor` says whether the schedule is on, and when the last page was built.
+- When a run fails, today's page says when and why, and so does `curio doctor`.
+- On Linux the run gives way to other programs and may use 4 GB of memory at most.
+
+## Backups
+
+After every good run Curio copies its database to `.curio/backup`, one file for each day of the week. It holds your archive, the write-ups and what was heard. To go back to one, stop the schedule, put the file in place of `.curio/db.sqlite`, and delete `db.sqlite-wal` and `db.sqlite-shm` next to it if they are there.
+
+These copies are on the same disk. To survive a broken disk, copy the folder to another machine too, for example each evening from there:
+
+```sh
+rsync -a --exclude '.site-*' --exclude site you@server:curio/ ~/backups/curio/
+```
 
 ## A Linux machine that is always on
 

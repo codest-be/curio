@@ -1,5 +1,6 @@
 import { Database } from "bun:sqlite";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { UserError } from "./types.ts";
 import { join } from "node:path";
 
 const SCHEMA = `
@@ -11,7 +12,7 @@ create table if not exists items (
   id text primary key, url text not null, source_url text not null, source_name text not null,
   title text not null, teaser text not null, text text not null, kind text not null,
   minutes integer, published_at text, first_seen_at text not null,
-  transcript_url text, audio_url text, transcript text
+  transcript_url text, audio_url text, transcript text, unheard text
 );
 create index if not exists items_seen on items(first_seen_at);
 create table if not exists editions (
@@ -25,13 +26,34 @@ create table if not exists picks (
 );
 `;
 
+const backupDir = (workspace: string) => join(workspace, ".curio", "backup");
+
+function newestBackup(workspace: string): string | null {
+  if (!existsSync(backupDir(workspace))) return null;
+  const files = readdirSync(backupDir(workspace)).filter((n) => n.endsWith(".sqlite")).map((n) => join(backupDir(workspace), n));
+  return files.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0] ?? null;
+}
+
+/** One file for each day of the week, so there are never more than seven. */
+export function backUp(db: Database, workspace: string, now: Date): void {
+  mkdirSync(backupDir(workspace), { recursive: true });
+  const day = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"][now.getDay()]!;
+  const half = join(backupDir(workspace), "unfinished");
+  rmSync(half, { force: true });
+  db.run("vacuum into ?", [half]);
+  renameSync(half, join(backupDir(workspace), `${day}.sqlite`));
+}
+
 export function openDb(workspace: string): Database {
   mkdirSync(join(workspace, ".curio"), { recursive: true });
-  const db = new Database(join(workspace, ".curio", "db.sqlite"));
+  const file = join(workspace, ".curio", "db.sqlite");
+  const saved = existsSync(file) ? null : newestBackup(workspace);
+  if (saved) throw new UserError(`${file} is gone, and with it your earlier pages`, `Put the last backup back: copy ${saved} to ${file}\nOr start over without it: remove the folder ${backupDir(workspace)}`);
+  const db = new Database(file);
   db.run("pragma journal_mode = wal");
   db.run("pragma foreign_keys = on");
   for (const statement of SCHEMA.split(";").filter((s) => s.trim())) db.run(statement);
   const have = new Set((db.query("pragma table_info(items)").all() as { name: string }[]).map((c) => c.name));
-  for (const column of ["transcript_url", "audio_url", "transcript"]) if (!have.has(column)) db.run(`alter table items add column ${column} text`);
+  for (const column of ["transcript_url", "audio_url", "transcript", "unheard"]) if (!have.has(column)) db.run(`alter table items add column ${column} text`);
   return db;
 }

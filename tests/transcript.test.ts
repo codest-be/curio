@@ -43,6 +43,18 @@ test("a video's id is found in every kind of YouTube address, and nowhere else",
   expect(videoId("https://www.youtube.com/@someone")).toBeNull();
 });
 
+test("a page that is no transcript is not taken for one", async () => {
+  const db = new Database(":memory:");
+  db.run("create table items (id text, transcript text)");
+  const give = async (html: string) => {
+    const item = { id: "e", kind: "episode", url: "https://p.example/1", transcriptUrl: "https://p.example/1.html", minutes: 30 } as Item;
+    await fillTranscripts(db, [item], async (url) => ({ status: 200, url, headers: new Headers(), body: new TextEncoder().encode(html) }));
+    return item.transcript;
+  };
+  expect(await give(`<nav>Home About</nav><p>${"Our transcript is coming soon, please check back later. ".repeat(20)}</p>`)).toBeUndefined();
+  expect(await give(`<p>${Array.from({ length: 4000 }, (_, i) => ((i * 7919) % 99991).toString(36)).join(" ")}</p>`)).toStartWith("0 63z");
+});
+
 test("YouTube is asked for captions unless the person turned that off", async () => {
   const before = process.env.CURIO_YOUTUBE_CAPTIONS;
   const db = new Database(":memory:");

@@ -36,6 +36,10 @@ test("serves the page, a folder's page, and the new page once the link moves", a
   expect(await (await get("/")).text()).toBe("two");
 });
 
+test("the page is served to this machine only", () => {
+  expect(server.hostname).toBe("127.0.0.1");
+});
+
 test("nothing outside the site folder can be read", async () => {
   for (const path of ["/../rules.txt", "/..%2frules.txt", "/%2e%2e/rules.txt", "/archive/..%2f..%2frules.txt", "/..%2f.site-a/index.html", "/%00", "/%zz", "//etc/passwd"]) {
     const answer = await raw(path);

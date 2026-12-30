@@ -84,15 +84,16 @@ test("pages: today, each edition, the archive, and a footer with the build state
   const pages = renderPages([exampleEdition("2026-12-29", 5), exampleEdition("2026-12-30"), exampleEdition("2026-12-28", 0)]);
   expect(Object.keys(pages).sort()).toEqual(["2026-12-28/index.html", "2026-12-29/index.html", "2026-12-30/index.html", "archive/index.html", "index.html"]);
   const today = pages["index.html"]!;
-  expect(today).toContain("Eight new Articles");
-  expect(today).toContain("Wednesday 30 December");
+  expect(today).toContain("Eight new Picks");
+  expect(today).toContain("Wednesday 30 December · 6 to read, 1 to hear, 1 to watch");
   expect(today).toContain("Built 06:31");
   expect(today).toContain("write-ups: ok");
   expect(today).toContain("Yesterday’s edition: Tuesday 29 December");
-  expect(today).toContain('href="assets/curio.css"');
+  expect(today).toContain("url(\"assets/fonts/piazzolla-latin.woff2\")");
   expect(today.match(/<details/g)).toHaveLength(7);
-  expect(pages["2026-12-29/index.html"]).toContain("Five Articles");
-  expect(pages["2026-12-29/index.html"]).toContain('href="../assets/curio.css"');
+  expect(pages["2026-12-29/index.html"]).toContain("Five Picks");
+  expect(pages["2026-12-29/index.html"]).toContain("url(\"../assets/fonts/piazzolla-latin.woff2\")");
+  for (const page of Object.values(pages)) expect(page).not.toMatch(/<link[^>]+stylesheet/);
   expect(pages["2026-12-28/index.html"]).toContain("Nothing new today.");
   expect(pages["archive/index.html"]).toContain('href="../2026-12-30/index.html"');
   expect(pages["archive/index.html"]).toContain("December 2026");
@@ -101,7 +102,7 @@ test("pages: today, each edition, the archive, and a footer with the build state
 test("every link between pages names a file, so the page also works opened from disk", () => {
   const pages = renderPages([exampleEdition("2026-12-30"), exampleEdition("2026-12-29"), exampleEdition("2026-12-28")]);
   for (const [path, html] of Object.entries(pages)) {
-    const links = [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]!).filter((l) => !/^(https?:|data:|#)/.test(l) && !l.endsWith(".css"));
+    const links = [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]!).filter((l) => !/^(https?:|data:|#)/.test(l));
     expect(links.length).toBeGreaterThan(1);
     for (const l of links) expect(Object.keys(pages)).toContain(join(path, "..", l));
   }
@@ -115,6 +116,14 @@ test("the stale banner script is on today and the archive, and not on a past edi
   expect(pages["archive/index.html"]).toContain("data-built=");
   expect(pages["2026-12-29/index.html"]).not.toContain("data-built=");
   expect(pages["2026-12-29/index.html"]).not.toContain("<script>");
+});
+
+test("a run that failed says so and why on today's page, instead of the out-of-date banner", () => {
+  const pages = renderPages([exampleEdition("2026-12-30"), exampleEdition("2026-12-29")], { at: "2026-12-31T05:31:00Z", ok: false, reason: "No source answered <b>" });
+  expect(pages["index.html"]).toContain("The last run failed");
+  expect(pages["index.html"]).toContain("No source answered &lt;b&gt;");
+  expect(pages["index.html"]).not.toContain("<script>");
+  expect(pages["2026-12-29/index.html"]).not.toContain("The last run failed");
 });
 
 test("no editions yet gives a page that says what to run, and a date that is not a date makes no folder", () => {
@@ -134,13 +143,14 @@ test("source marks are pure, escape the name, and differ by source", () => {
 });
 
 test("the css and fonts are embedded, light and dark, and every class the pages use is styled", () => {
-  expect(css).toContain("@font-face");
-  expect(css).toContain("prefers-color-scheme: dark");
-  expect(css.length).toBeLessThan(60_000);
+  const style = css("");
+  expect(style).toContain("@font-face");
+  expect(style).toContain("prefers-color-scheme: dark");
+  expect(style.length).toBeLessThan(60_000);
   for (const path of Object.values(fonts)) expect(Bun.file(path).size).toBeGreaterThan(1000);
   const html = Object.values(renderPages([exampleEdition(), exampleEdition("2026-12-29", 5)])).join("\n");
   const used = new Set([...html.matchAll(/class="([^"]+)"/g)].flatMap((m) => m[1]!.split(/\s+/)));
-  const unstyled = [...used].filter((c) => !css.includes(`.${c}`));
+  const unstyled = [...used].filter((c) => !style.includes(`.${c}`));
   expect(unstyled).toEqual([]);
 });
 
@@ -156,9 +166,8 @@ test("renderSite builds site/ with assets, swaps it in, and a second build repla
   for (const p of e.picks) db.run("insert into picks (date, item_id, position, why, in_short, takeaways_json) values (?,?,?,?,?,?)", [e.date, p.item.id, p.position, p.why, p.writeUp?.inShort ?? null, JSON.stringify(p.writeUp?.takeaways ?? [])]);
 
   const first = await renderSite(db, dir);
-  expect(first.files).toBe(3 + 1 + 4);
-  expect(readFileSync(join(dir, "site", "index.html"), "utf8")).toContain("Three new Articles");
-  expect(existsSync(join(dir, "site", "assets", "curio.css"))).toBe(true);
+  expect(first.files).toBe(3 + 4);
+  expect(readFileSync(join(dir, "site", "index.html"), "utf8")).toContain("Three new Picks");
   expect(readFileSync(join(dir, "site", "assets", "fonts", "piazzolla-latin.woff2")).length).toBeGreaterThan(1000);
   await renderSite(db, dir);
   expect(readdirSync(dir).filter((n) => n.startsWith(".site-")).sort()).toEqual([".site-a", ".site-b"]); // site is a symlink flipped by one rename

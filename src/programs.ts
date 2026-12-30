@@ -6,7 +6,7 @@ const WINDOWS = process.platform === "win32";
 
 /** Claude's own installer always uses ~/.local/bin, which a scheduled run may not have on its PATH. */
 export function claudeProgram(): string {
-  const found = Bun.which("claude");
+  const found = Bun.which("claude", process.env.PATH === undefined ? undefined : { PATH: process.env.PATH }); // without this it uses the PATH from when curio started
   if (found && (!WINDOWS || /\.exe$/i.test(found))) return found; // a .cmd would garble the quotes in our arguments
   const usual = join(homedir(), ".local", "bin", WINDOWS ? "claude.exe" : "claude");
   return existsSync(usual) ? usual : "claude";

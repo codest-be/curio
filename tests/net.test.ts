@@ -1,4 +1,6 @@
-import { afterAll, beforeAll, describe, expect, mock, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, mock, spyOn, test } from "bun:test";
+import { EventEmitter } from "node:events";
+import https from "node:https";
 import { gzipSync } from "node:zlib";
 import * as realDns from "node:dns/promises";
 import { blockedHost, guardedFetch, isPrivateAddress, NetError } from "../src/net.ts";
@@ -90,6 +92,18 @@ describe("guardedFetch against a local server", () => {
     expect((await guardedFetch(url("/hop1"), { allowPrivate: true })).url).toBe(url("/ok"));
     await expect(guardedFetch(url("/to-metadata"), { allowPrivate: true })).rejects.toMatchObject({ kind: "blocked" });
     await expect(guardedFetch(url("/loop"), { allowPrivate: true })).rejects.toMatchObject({ kind: "redirects" });
+  });
+  test("a redirect from https down to http is refused", async () => {
+    const down = Object.assign(new EventEmitter(), { statusCode: 302, headers: { location: "http://8.8.8.8/feed" }, destroy() {} });
+    const request = spyOn(https, "request").mockImplementation(((_: unknown, answer: (res: unknown) => void) => {
+      queueMicrotask(() => (answer(down), down.emit("end")));
+      return Object.assign(new EventEmitter(), { end() {}, destroy() {} });
+    }) as never);
+    try {
+      await expect(guardedFetch("https://8.8.8.8/feed")).rejects.toThrow("redirect from https to http://8.8.8.8/feed refused");
+    } finally {
+      request.mockRestore();
+    }
   });
   test("a post sends its body, and a redirect of it is not followed", async () => {
     const r = await guardedFetch(url("/echo"), { allowPrivate: true, post: "question" });

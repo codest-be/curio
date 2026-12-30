@@ -18,6 +18,9 @@ describe("parseFeed", () => {
     expect(roses.publishedAt).toBe("2026-12-28T07:30:00.000Z");
     expect(f.items[1]!.publishedAt).toBe("2026-12-27T10:00:00.000Z");
   });
+  test("a feed made of a million tags is refused before it is parsed", () => {
+    expect(() => parseFeed(`<rss><channel><item><title>${"<b/>".repeat(1_000_001)}</title></item></channel></rss>`, "https://x.example/feed")).toThrow("too many for a real feed");
+  });
   test("atom: relative alternate link, xhtml body, published beats updated", () => {
     const f = load("atom.xml", "https://atom.example/feed");
     expect(f.name).toBe("Atom & Co");

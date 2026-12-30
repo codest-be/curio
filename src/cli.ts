@@ -2,6 +2,7 @@ import { closeSync, existsSync, openSync, readFileSync, rmSync, statSync, writeS
 import { uptime } from "node:os";
 import { join } from "node:path";
 import pkg from "../package.json";
+import { asUserError } from "./trouble.ts";
 import { UserError, type FetchReport, type Verdict } from "./types.ts";
 import { clean, workflow } from "./workflow.ts";
 
@@ -22,6 +23,7 @@ Usage: curio <command> [options]
   schedule on|off   make the page every morning, or stop doing that
   share on|off      show the page to your own devices on Tailscale (Linux), or stop
   serve <port>      show the page on this machine only; share uses this
+  keep <query>      put a pick in kept.txt: its place on today's page (1 is the lead) or a title
   explain <query>   why an item was picked or left out (id prefix, title, source or URL)
   reference         print every valid line for rules.txt
   workflow          what to do next in this workspace, as exact commands
@@ -47,6 +49,7 @@ const COMMAND_HELP: Record<string, string> = {
   init: "curio init <dir>\n  Makes <dir> with sources.txt, rules.txt and CLAUDE.md. Refuses to touch a folder that is already a workspace.",
   find: "curio find <url> [--json]\n  Looks for the feeds of a site. Prints one line per feed: `<feed url> # <title>`. Paste the ones you want into sources.txt.\n  Exit 1 when none is found.",
   up: "curio up [--fresh] [--dir <folder>] [--json]\n  Fetches your sources, picks today's items by the rules in rules.txt, asks Claude for the short write-ups, builds site/.\n  Running it again the same day only retries missing write-ups and rebuilds the page; --fresh re-picks.\n  Reads rules.txt first, so a typo fails before any network call. Exit 3 if another run is in progress.",
+  keep: "curio keep <query>\n  Query is a place on today's page (1 is the lead, 2 the first row), or part of a title from any edition.\n  Adds its address and title to kept.txt. Nothing else changes: it does not steer your picks.",
   explain: "curio explain <query> [--json]\n  Query is an id prefix, part of a title, a source name or a URL. With several matches it lists them; narrow the query.\n  Says which rules.txt line decided the item, and suggests a line to change it.",
   reference: "curio reference\n  Prints the rules grammar, straight from the parser.",
   workflow: "curio workflow\n  Reads the workspace and prints the next commands: no workspace, no sources, invalid file, failing source, day not built, ready.",
@@ -95,9 +98,11 @@ async function withLock<T>(workspace: string, work: () => Promise<T>): Promise<T
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
       const pid = Number(readFileSync(file, "utf8"));
+      const age = Date.now() - statSync(file).mtimeMs;
       // ponytail: two runs clearing the same stale lock at once can both win; a lock folder or flock if that ever happens
-      const beforeBoot = statSync(file).mtimeMs < Date.now() - uptime() * 1000; // its process number may be someone else's now
-      if (attempt === 0 && pid > 0 && (beforeBoot || !alive(pid))) {
+      const beforeBoot = age > uptime() * 1000; // its process number may be someone else's now
+      const isStale = pid > 0 ? beforeBoot || !alive(pid) : age > 5000; // a run that lost power leaves it empty
+      if (attempt === 0 && isStale) {
         rmSync(file, { force: true });
         continue;
       }
@@ -113,7 +118,6 @@ async function withLock<T>(workspace: string, work: () => Promise<T>): Promise<T
 
 
 function alive(pid: number): boolean {
-  if (!pid) return false;
   try {
     process.kill(pid, 0);
     return true;
@@ -127,8 +131,21 @@ async function workspaceOf(p: Parsed): Promise<string> {
   return findWorkspace(p.dir ?? process.cwd());
 }
 
+/** Runs the day and writes down how it went, so that the page and doctor can say why there is no new one. */
 async function up(p: Parsed) {
   const ws = await workspaceOf(p);
+  const { saveLastRun } = await import("./last-run.ts");
+  try {
+    await buildDay(p, ws);
+  } catch (e) {
+    const known = asUserError(e);
+    if (!(known instanceof Busy)) await saveLastRun(ws, clean(known.message, 300));
+    throw known;
+  }
+  await saveLastRun(ws, null);
+}
+
+async function buildDay(p: Parsed, ws: string) {
   const { readRules, readSources } = await import("./workspace.ts");
   const rules = readRules(ws);
   const sources = readSources(ws);
@@ -177,11 +194,19 @@ async function up(p: Parsed) {
       // Listening takes about as long as the episode, so the page is there first and the summaries join it later.
       const { listen, listenerFrom, toHear } = await import("./listen.ts");
       const listener = listenerFrom(process.env);
-      const unheard = listener && canStillWriteUp(db, date) ? toHear(unread) : [];
+      const picks = loadEdition(db, date)!.picks.map((k) => k.item);
+      const { now: unheard, tooMuch } = listener && canStillWriteUp(db, date) ? toHear(picks) : { now: [], tooMuch: [] };
+      if (tooMuch.length) console.error(`Not listening to ${tooMuch.length} long episode${tooMuch.length === 1 ? "" : "s"}: three hours of sound a day is the most.`);
       if (listener && unheard.length) {
         console.error(`The page is ready. Listening to ${unheard.length} episode${unheard.length === 1 ? "" : "s"} for a summary.`);
         for (const f of await listen(db, unheard, listener)) console.error(`  not heard: ${clean(f.title)}: ${clean(f.reason, 200)}`);
         site = await writeAndRender();
+      }
+      const { backUp } = await import("./db.ts");
+      try {
+        backUp(db, ws, now);
+      } catch (e) {
+        console.error(`The page is fine, but there is no new backup: ${clean(asUserError(e).message, 200)}`);
       }
       return { date, edition: loadEdition(db, date), report, site };
     } finally {
@@ -235,7 +260,7 @@ async function setup(p: Parsed): Promise<number> {
   if (failure) throw failure;
   say("");
   if (!alwaysOn) await openPage(workspace);
-  say(`See it again with: curio open, in the folder ${workspace}\nChange what you get: edit rules.txt there, or ask Claude for "less of this, more of that".`);
+  say(`See it again with: curio open, in the folder ${workspace}\nChange what you get: start Claude there and say "no more crypto" or "add this blog":\n  cd ${workspace} && claude`);
   return EXIT.ok;
 }
 
@@ -334,6 +359,20 @@ export async function main(argv: string[]): Promise<number> {
       case "up":
         await up(p);
         return EXIT.ok;
+      case "keep": {
+        const query = p.args.join(" ").trim();
+        if (!query) throw new Usage("keep needs a pick", "Example: curio keep 2, or: curio keep lighthouse");
+        const ws = await workspaceOf(p);
+        const { openDb } = await import("./db.ts");
+        const { keep } = await import("./keep.ts");
+        const db = openDb(ws);
+        try {
+          say(keep(db, ws, query, new Date()));
+        } finally {
+          db.close();
+        }
+        return EXIT.ok;
+      }
       case "explain":
         return (await explainCommand(p)) ?? EXIT.ok;
       case "reference": {
@@ -353,15 +392,12 @@ export async function main(argv: string[]): Promise<number> {
         return checks.some((c) => c.status === "fail") ? EXIT.problem : EXIT.ok;
       }
       default:
-        throw new Usage(`Unknown command "${clean(p.command)}"`, "Commands: setup, init, find, up, open, schedule, share, serve, explain, reference, workflow, doctor, version. See: curio --help");
+        throw new Usage(`Unknown command "${clean(p.command)}"`, "Commands: setup, init, find, up, open, schedule, share, serve, keep, explain, reference, workflow, doctor, version. See: curio --help");
     }
-  } catch (e) {
-    if (e instanceof UserError) {
-      console.error(`curio: ${e.message}${e.hint ? "\n" + e.hint : ""}`);
-      return e instanceof Busy ? EXIT.busy : e instanceof Usage ? EXIT.usage : EXIT.problem;
-    }
-    console.error(`curio: unexpected error: ${e instanceof Error ? e.message : String(e)}`);
-    return EXIT.problem;
+  } catch (error) {
+    const e = asUserError(error);
+    console.error(`curio: ${e.message}${e.hint ? "\n" + e.hint : ""}`);
+    return e instanceof Busy ? EXIT.busy : e instanceof Usage ? EXIT.usage : EXIT.problem;
   }
 }
 

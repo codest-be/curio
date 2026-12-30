@@ -49,11 +49,12 @@ test("an episode with a transcript is sent, marked as speech, and a long one cov
   expect(buildInput(sent)).toContain("What was said:");
 });
 
-test("episodes, thin items and items beyond 12 are not sent; text is cut to 1500 chars", () => {
-  const items = [item("ep", { kind: "episode" }), item("thin", { text: "too short" }), item("teaser", { text: "", teaser: long }), item("big", { text: "w ".repeat(2000) })];
+test("episodes, thin items and items beyond 12 are not sent; a long text is sent as parts of all of it", () => {
+  const items = [item("ep", { kind: "episode" }), item("thin", { text: "too short" }), item("teaser", { text: "", teaser: long }), item("big", { text: `begin ${"w ".repeat(9000)}end` })];
   const sent = sendable(items);
   expect(sent.map((s) => s.item.id)).toEqual(["teaser", "big"]);
-  expect(sent[1]!.body.length).toBe(1500);
+  expect(sent[1]!.body.length).toBeLessThan(6100);
+  expect(sent[1]!.body).toMatch(/^begin [^]*end$/);
   expect(sendable(Array.from({ length: 20 }, (_, i) => item(`i${i}`))).length).toBe(12);
 });
 
@@ -81,6 +82,7 @@ test("one call in an empty temp folder, text fenced as data, fixed flags without
   expect(calls[0]!.args.join(" ")).not.toContain(long);
   const input = buildInput(sendable([evil]));
   expect(input.match(/<\/item>/g)!.length).toBe(1);
+  expect(buildInput(sendable([item("a", { text: `${long} hid\u200bden\u{e0041}` })]))).toContain("hidden\n");
   expect(input.match(/<item id=/g)!.length).toBe(1);
 });
 

@@ -1,7 +1,7 @@
 ---
 name: curio
-description: Change what a person's daily Curio reading page shows, or fix its sources. Use when they say things like "less sport", "more rust", "mute crypto", "why is this on my page", "add this blog", or "rebuild today". Works in a folder made by `curio init`.
-allowed-tools: Bash(curio *), Edit(rules.txt), Edit(sources.txt)
+description: Change what a person's daily Curio reading page shows, or fix its sources. Use when they say things like "less sport", "more rust", "mute crypto", "why is this on my page", "add this blog", "keep the second one", or "rebuild today". Works in a folder made by `curio init`.
+allowed-tools: Bash(curio workflow*), Bash(curio reference), Bash(curio explain *), Bash(curio find *), Bash(curio keep *), Bash(curio up*), Bash(curio doctor*), Edit(rules.txt), Edit(sources.txt)
 ---
 
 # Curio
@@ -18,6 +18,13 @@ You edit the two files; the command does everything else.
 3. Show the person the exact line you will add or remove, and wait for a yes. Then edit the file.
 4. Run `curio explain <title or source>` and tell them what changed.
 5. `curio up --fresh` re-picks today with the new rules. Plain `curio up` never re-picks.
+
+To add a site: `curio find <its address>` prints a line for `sources.txt`. Show it, wait for a yes,
+add it as the last line, and say that it shows up on tomorrow's page, or today with `curio up --fresh`.
+
+To keep something: "keep the second one" is `curio keep 2`. Places count from the top of today's page,
+and the lead is 1. A piece of a title works too, for earlier days as well. It goes into `kept.txt`.
+Read that file when they ask what they kept. Keeping does not change what is picked.
 
 ## Rules you keep
 

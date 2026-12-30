@@ -4,11 +4,11 @@ Curio is the small successor of CurioStack, a feed reader that ran for a while a
 
 ## Process only what a person will see
 
-One day the app spent about 198 million tokens, about $55, because it wrote a summary of everything it fetched. Almost none of it was read. Curio fetches everything but sends the model only the day's picks: at most 12 items, the title and the first 1500 characters of each, in one call. Later, CurioStack itself moved to making summaries only when someone opens an item. Rules that cost nothing choose; the model only writes.
+One day the app spent about 198 million tokens, about $55, because it wrote a summary of everything it fetched. Almost none of it was read. Curio fetches everything but sends the model only the day's picks: at most 12 items, the title and up to 6,000 characters of each, in one call. The first 1,500 were not enough: ten long articles, written up from both, gave a summary of the introduction instead of the conclusion. Later, CurioStack itself moved to making summaries only when someone opens an item. Rules that cost nothing choose; the model only writes.
 
 ## Rules decide, and they can be explained
 
-Ranking by a formula and plain-text rules is boring, and that is its value. You can say why an item is on the page, a test can assert the exact result, and a person can change it by editing a line. A model-written "why" line would be a guess. Curio composes it in code from the rule that fired, or from the fact that you follow the source.
+Ranking by a formula and plain-text rules is boring, and that is its value. You can say why an item is on the page, a test can assert the exact result, and a person can change it by editing a line. A model-written "why" line would be a guess. Curio composes it in code from the rule that fired, or from how many new items there were.
 
 ## Say what was left out, and why
 

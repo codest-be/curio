@@ -9,7 +9,10 @@ import piazzolla from "../../look/fonts/piazzolla-latin.woff2" with { type: "fil
 // The app switches theme with data-theme; a static page follows the browser unless data-theme says otherwise.
 const dark = /:root\[data-theme="dark"\]\s*\{([^}]*)\}/.exec(tokens)?.[1] ?? "";
 
-export const css = `${tokens}\n@media (prefers-color-scheme: dark) { :root:not([data-theme]) {${dark}} }\n${components}\n${pages}`;
+const all = `${tokens}\n@media (prefers-color-scheme: dark) { :root:not([data-theme]) {${dark}} }\n${components}\n${pages}`;
+
+/** Goes inside every page, so a page can never arrive without it. Only the fonts are files. */
+export const css = (root: string) => all.replaceAll("./fonts/", `${root}assets/fonts/`);
 
 export const fonts: Record<string, string> = {
   "piazzolla-latin.woff2": piazzolla,

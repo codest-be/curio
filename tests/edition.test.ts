@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,6 +7,10 @@ import { editionDates, freeze, loadEdition, localDate, missingWriteUps, saveWrit
 import { candidates, rank } from "../src/rank.ts";
 import { parseRules } from "../src/rules.ts";
 import { UserError } from "../src/types.ts";
+
+const zone = process.env.TZ ?? "UTC"; // what bun test uses; once TZ is deleted, Bun ignores later changes
+afterAll(() => void (process.env.TZ = zone));
+process.env.TZ = "Europe/Brussels"; // an hour ahead of UTC, so a day that is counted in UTC fails here
 
 const db = () => openDb(mkdtempSync(join(tmpdir(), "curio-ed-")));
 const add = (d: ReturnType<typeof db>, id: string, seen: string, title = id, src = "a.example") =>
@@ -18,6 +22,7 @@ describe("localDate", () => {
   test("is the local calendar day, not UTC", () => {
     expect(localDate(new Date(2026, 11, 30, 0, 30))).toBe("2026-12-30");
     expect(localDate(new Date(2026, 11, 29, 23, 59))).toBe("2026-12-29");
+    expect(localDate(new Date("2026-12-29T23:30:00Z"))).toBe("2026-12-30");
   });
 });
 
@@ -31,7 +36,7 @@ describe("freeze", () => {
     const first = loadEdition(d, date)!;
     expect(first.picks.map((p) => p.item.id)).toEqual(["a", "b", "c"]);
     expect(first.picks[0]!.why).toBe('You asked for "rust"');
-    expect(first.picks[1]!.why).toBe("You follow a.example");
+    expect(first.picks[1]!.why).toBe("One of 4 new from a.example");
     expect(first.leftOut).toBe(1);
 
     add(d, "z", "2026-12-30T09:00:00Z", "Rust everywhere");

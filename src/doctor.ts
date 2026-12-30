@@ -1,11 +1,13 @@
-import { existsSync } from "node:fs";
+import { Database } from "bun:sqlite";
+import { existsSync, statfsSync } from "node:fs";
 import { userInfo } from "node:os";
 import { join } from "node:path";
-import { openDb } from "./db.ts";
+import { lastRun } from "./last-run.ts";
 import { claudeProgram, run } from "./programs.ts";
 import { isScheduled } from "./schedule.ts";
 import { othersCanReadSettings, settingsFile } from "./settings.ts";
-import { lingers } from "./share.ts";
+import { lingers, pageServer } from "./share.ts";
+import { asUserError } from "./trouble.ts";
 import { UserError } from "./types.ts";
 
 export type Check = { name: string; status: "ok" | "warn" | "fail"; detail: string };
@@ -37,17 +39,29 @@ export async function doctor(from: string | undefined, now: Date): Promise<Check
     } catch (e) {
       add("sources.txt", "fail", e instanceof Error ? e.message : String(e));
     }
-    try {
-      const db = openDb(dir);
+    const file = join(dir, ".curio", "db.sqlite");
+    if (!existsSync(file)) add("database", "warn", "none yet: run curio up");
+    else try {
+      const db = new Database(file, { readonly: true });
       const last = db.query("select built_at from editions order by date desc limit 1").get() as { built_at: string } | null;
       db.close();
       const hours = last ? (now.getTime() - new Date(last.built_at).getTime()) / 36e5 : null;
-      add("database", "ok", join(dir, ".curio", "db.sqlite"));
+      add("database", "ok", file);
       add("last build", hours === null ? "warn" : hours > 26 ? "warn" : "ok", hours === null ? "never built: run curio up" : `${Math.round(hours)} h ago${hours > 26 ? " (the page shows a stale banner after 26 h)" : ""}`);
     } catch (e) {
-      add("database", "fail", e instanceof Error ? e.message : String(e));
+      const { message, hint } = asUserError(e);
+      add("database", "fail", `${message}. ${hint ?? ""}`);
     }
-    add("site folder", existsSync(join(dir, "site", "index.html")) ? "ok" : "warn", join(dir, "site"));
+    const last = lastRun(dir);
+    if (last) add("last run", last.ok ? "ok" : "warn", last.ok ? "went well" : `failed on ${new Date(last.at).toLocaleString("en-GB")}: ${last.reason}`);
+    if (existsSync(join(dir, ".curio", "up.lock"))) add("running", "ok", "a curio up is busy here, or was cut off; the next one sorts that out");
+    try {
+      const disk = statfsSync(dir);
+      const free = (disk.bavail * disk.bsize) / 1024 ** 3;
+      add("disk", free < 1 ? "warn" : "ok", `${free.toFixed(1)} GB free${free < 1 ? ": make room, or the next page may fail" : ""}`);
+    } catch {} // not every system can say
+    const whole = ["index.html", "assets"].every((n) => existsSync(join(dir, "site", n)));
+    add("site folder", whole ? "ok" : "warn", `${join(dir, "site")}${whole ? "" : ": not there or not whole, so run curio up"}`);
   }
 
   const { claudeReady } = await import("./writeup.ts");
@@ -75,6 +89,8 @@ export async function doctor(from: string | undefined, now: Date): Promise<Check
   const daily = await isScheduled();
   add("schedule", daily ? "ok" : "warn", daily ? "runs every day" : "does not run by itself: run curio schedule on");
   if (daily && process.platform === "linux") {
+    const server = await pageServer();
+    if (server) add("page server", server === "active" ? "ok" : "warn", server === "active" ? "on" : `${server}, so your phone cannot open the page. Run: systemctl --user restart curio-web`);
     const linger = await lingers();
     add("linger", linger ? "ok" : "warn", linger ? "on" : `off: the schedule stops when you log out. Run: sudo loginctl enable-linger ${userInfo().uid}`);
   }

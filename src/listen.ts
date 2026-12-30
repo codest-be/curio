@@ -1,17 +1,20 @@
 import type { Database } from "bun:sqlite";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
 import { guardedFetch } from "./net.ts";
 import { settingsFile } from "./settings.ts";
+import { whatIsWrong } from "./transcript.ts";
 import { UserError, type Item } from "./types.ts";
 
 const MAX_BYTES = 400 * 1024 * 1024;
-const MAX_MINUTES = 180;
-const MIN_WORDS = 40;
-const MIN_WORDS_A_MINUTE = 50; // people say 120 to 180
+const MAX_MINUTES = 180; // of one episode, and of a whole day: listening takes longer than the sound itself on a small machine
 const MAX_UPLOAD = 24 * 1024 * 1024; // OpenAI and others take 25 MB
+const WHISPER_TIMES = /^\s*\[(\d+:)?\d\d:\d\d[.,]\d+ --> (\d+:)?\d\d:\d\d[.,]\d+\]/gm;
 const SOUND = [".mp3", ".m4a", ".mp4", ".wav", ".ogg", ".flac", ".webm"];
+
+/** Trying again would take as long and give the same. */
+class Useless extends Error {}
 
 /** Who writes down what is said: a program on this machine, or a service that speaks OpenAI's format. */
 export type Listener = { program: string } | { service: string; model?: string; key?: string; headers: Record<string, string> };
@@ -40,14 +43,27 @@ export function describeListener(l: Listener): string {
 /** Twice the length of the episode and a bit; a feed that gives no length gets the most. */
 const patienceMs = (item: Item) => (2 * (item.minutes ?? MAX_MINUTES) + 10) * 60_000;
 
-export const toHear = (items: Item[]): Item[] =>
-  items.filter((i) => i.kind === "episode" && i.audioUrl && !i.transcript && (i.minutes ?? 0) <= MAX_MINUTES);
+const lengthOf = (i: Item) => i.minutes ?? 60;
+
+/** The shortest episodes of the day's picks first, as long as they fit in what earlier runs left of the day's limit. */
+export function toHear(picks: Item[]): { now: Item[]; tooMuch: Item[] } {
+  const sound = picks.filter((i) => i.kind === "episode" && i.audioUrl);
+  let left = MAX_MINUTES - sound.filter((i) => i.unheard || (i.transcript && !i.transcriptUrl)).reduce((sum, i) => sum + lengthOf(i), 0);
+  const now: Item[] = [];
+  const tooMuch: Item[] = [];
+  for (const item of sound.filter((i) => !i.transcript && !i.unheard).sort((a, b) => lengthOf(a) - lengthOf(b))) {
+    const fits = lengthOf(item) <= left;
+    (fits ? now : tooMuch).push(item);
+    if (fits) left -= lengthOf(item);
+  }
+  return { now, tooMuch };
+}
 
 async function runProgram(cmd: string[], patience: number): Promise<string> {
   const proc = Bun.spawn(cmd, { stdin: "ignore", stdout: "pipe", stderr: "pipe", windowsHide: true });
   let timer: Timer | undefined;
   const late = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => (proc.kill(), reject(new Error(`${cmd[0]} took too long and was stopped`))), patience);
+    timer = setTimeout(() => (proc.kill(), reject(new Useless(`${cmd[0]} took too long and was stopped`))), patience);
   });
   const done = Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
   const [text, trouble, code] = await Promise.race([done, late]).finally(() => clearTimeout(timer));
@@ -102,25 +118,35 @@ async function hear(item: Item, listener: Listener, patience: number, get: typeo
     const file = join(dir, `recording${SOUND.includes(kind) ? kind : ".mp3"}`); // services go by the name
     await Bun.write(file, body);
     const text = "program" in listener ? await runProgram([listener.program, file], patience) : await askService(listener, file, item.minutes, patience, get);
-    const said = text.replace(/\s+/g, " ").trim();
-    const count = said.split(" ").length;
-    if (count < MIN_WORDS) throw new Error("almost nothing was heard");
-    if (count < MIN_WORDS_A_MINUTE * (item.minutes ?? 0)) throw new Error(`only ${count} words came back for ${item.minutes} minutes, so most of it is missing`);
+    const said = text.replace(WHISPER_TIMES, " ").replace(/\s+/g, " ").trim();
+    const wrong = whatIsWrong(said, item.minutes);
+    if (wrong) throw new Useless(wrong);
     return said;
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
 }
 
+/** A run that was cut off leaves its recording behind, up to 400 MB. */
+async function sweep(): Promise<void> {
+  for (const name of (await readdir(tmpdir())).filter((n) => /^curio-listen-\w{6}$/.test(n))) {
+    const dir = join(tmpdir(), name);
+    if (Date.now() - (await stat(dir)).mtimeMs > 864e5) await rm(dir, { recursive: true, force: true });
+  }
+}
+
 /** Writes down what was said in each recording, one at a time. Returns what went wrong. */
 export async function listen(db: Database, items: Item[], listener: Listener, patience = patienceMs, get = guardedFetch): Promise<{ title: string; reason: string }[]> {
+  await sweep().catch(() => {});
   const failed: { title: string; reason: string }[] = [];
   for (const item of items) {
     try {
       item.transcript = await hear(item, listener, patience(item), get);
       db.run("update items set transcript = ? where id = ?", [item.transcript, item.id]);
     } catch (e) {
-      failed.push({ title: item.title, reason: e instanceof Error ? e.message : String(e) });
+      const reason = e instanceof Error ? e.message : String(e);
+      if (e instanceof Useless) db.run("update items set unheard = ? where id = ?", [reason, item.id]);
+      failed.push({ title: item.title, reason });
     }
   }
   return failed;

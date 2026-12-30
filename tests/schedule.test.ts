@@ -7,6 +7,7 @@ test("the systemd units keep an odd folder name as one argument", () => {
   const units = systemdUnits(odd);
   expect(units["curio.service"]).toContain(`ExecStart="/opt/my tools/curio" up --dir "/home/ann/50%% \\"mine\\" & $$HOME <x>"\n`);
   expect(units["curio.service"]).toContain(`Environment="PATH=/a b/bin:/usr/bin"\n`);
+  expect(units["curio.service"]).toContain("Nice=10\nMemoryMax=4G\n");
   expect(units["curio.timer"]).toContain("OnCalendar=*-*-* 06:30:00\nOnCalendar=*-*-* 12:30:00\nPersistent=true");
 });
 

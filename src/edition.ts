@@ -13,7 +13,7 @@ type Row = Record<string, any>;
 const toItem = (r: Row): Item => ({
   id: r.id, url: r.url, sourceUrl: r.source_url, sourceName: r.source_name, title: r.title, teaser: r.teaser,
   text: r.text, kind: r.kind, minutes: r.minutes, publishedAt: r.published_at, firstSeenAt: r.first_seen_at,
-  transcriptUrl: r.transcript_url, audioUrl: r.audio_url, transcript: r.transcript,
+  transcriptUrl: r.transcript_url, audioUrl: r.audio_url, transcript: r.transcript, unheard: r.unheard,
 });
 
 // What "since the last edition" means: first seen after the latest edition of an earlier day was built, so
@@ -28,7 +28,13 @@ export function windowItems(db: Database, date: string, now: Date, fresh = false
   return (rows as Row[]).map(toItem);
 }
 
-const why = (v: Verdict) => (v.rule?.kind === "want" ? `You asked for "${v.rule.words}"` : `You follow ${v.item.sourceName}`);
+function why(v: Verdict, position: number, all: Verdict[]): string {
+  if (v.rule?.kind === "want") return `You asked for "${v.rule.words}"`;
+  const open = all.filter((x) => x.outcome !== "muted");
+  if (position === 1 && open.length > 1) return `The newest of ${open.length} new items`;
+  const same = open.filter((x) => x.item.sourceUrl === v.item.sourceUrl).length;
+  return same > 1 ? `One of ${same} new from ${v.item.sourceName}` : `New from ${v.item.sourceName}`;
+}
 
 // First call of a day freezes; later calls change nothing. `fresh` is the only way to re-pick.
 export function freeze(db: Database, date: string, verdicts: Verdict[], now: Date, fresh = false): void {
@@ -40,7 +46,7 @@ export function freeze(db: Database, date: string, verdicts: Verdict[], now: Dat
     if (db.query("select 1 from editions where date = ?").get(date)) return;
     const picked = verdicts.filter((v) => v.outcome === "picked");
     db.run("insert into editions (date, built_at, left_out) values (?, ?, ?)", [date, now.toISOString(), verdicts.length - picked.length]);
-    picked.forEach((v, i) => db.run("insert into picks (date, item_id, position, why) values (?, ?, ?, ?)", [date, v.item.id, i + 1, why(v)]));
+    picked.forEach((v, i) => db.run("insert into picks (date, item_id, position, why) values (?, ?, ?, ?)", [date, v.item.id, i + 1, why(v, i + 1, verdicts)]));
   })();
 }
 

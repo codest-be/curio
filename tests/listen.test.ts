@@ -23,15 +23,24 @@ const program = (name: string, body: string) => {
 };
 
 test("only episodes with a recording, no transcript yet and a sane length are heard", () => {
-  const list = [episode(), episode({ id: "read", transcript: "x" }), episode({ id: "video", kind: "video" }), episode({ id: "silent", audioUrl: null }), episode({ id: "endless", minutes: 600 })];
-  expect(toHear(list).map((i) => i.id)).toEqual(["e"]);
+  const list = [episode(), episode({ id: "read", transcript: "x", transcriptUrl: "https://p.example/1.vtt" }), episode({ id: "video", kind: "video" }), episode({ id: "silent", audioUrl: null }), episode({ id: "endless", minutes: 600 })];
+  expect(toHear(list).now.map((i) => i.id)).toEqual(["e"]);
+  expect(toHear(list).tooMuch.map((i) => i.id)).toEqual(["endless"]);
+});
+
+test("the shortest episodes first, three hours a day, and never again one that gave nothing", () => {
+  const list = [episode({ id: "long", minutes: 100 }), episode({ id: "mid", minutes: 90 }), episode({ id: "short", minutes: 20 })];
+  expect(toHear(list).now.map((i) => i.id)).toEqual(["short", "mid"]);
+  expect(toHear(list).tooMuch.map((i) => i.id)).toEqual(["long"]);
+  const later = [episode({ id: "heard", minutes: 60, transcript: "x" }), episode({ id: "nothing", minutes: 90, unheard: "it repeats" }), ...list];
+  expect(toHear(later).now.map((i) => i.id)).toEqual(["short"]);
 });
 
 test("the program gets the recording and what it prints is kept", async () => {
   const db = openDb(dir);
   db.run("insert into items (id, url, source_url, source_name, title, teaser, text, kind, first_seen_at) values ('e','u','s','P','One','','','episode','2026-12-30')");
   const item = episode();
-  expect(await listen(db, [item], program("ok", `cat "$1"; for i in $(seq 50); do echo " word$i"; done`), undefined, get)).toEqual([]);
+  expect(await listen(db, [item], program("ok", `cat "$1"; echo; for i in $(seq 90); do echo "[00:00:0$((i % 10)).000 --> 00:00:09.000]   word$i"; done`), undefined, get)).toEqual([]);
   expect(item.transcript).toStartWith("RECORDING word1 word2");
   expect((db.query("select transcript from items where id = 'e'").get() as { transcript: string }).transcript).toBe(item.transcript!);
 });
@@ -56,7 +65,7 @@ test("the address, model, key and headers from the settings reach the service in
       const form = await req.formData();
       const file = form.get("file") as File;
       Object.assign(seen, { path: new URL(req.url).pathname + new URL(req.url).search, auth: req.headers.get("authorization"), extra: req.headers.get("x-team"), model: form.get("model"), name: file.name, text: await file.text() });
-      return Response.json({ text: "said ".repeat(50) });
+      return Response.json({ text: "said ".repeat(90) });
     },
   });
   try {
@@ -98,7 +107,17 @@ test("what a service refuses is said plainly, without repeating the key", async 
 
 test("far too few words for the length is not taken for the episode", async () => {
   const get9 = { ...episode(), minutes: 9 };
-  const few: typeof guardedFetch = async (url) => (url.startsWith("https://p.example") ? get(url) : { status: 200, url, headers: new Headers(), body: new TextEncoder().encode(JSON.stringify({ text: "word ".repeat(353) })) });
-  expect((await listen(openDb(dir), [get9], { service: "https://s.example/v1/audio/transcriptions", headers: {} }, undefined, few))[0]!.reason).toContain("only 353 words came back for 9 minutes");
+  const few: typeof guardedFetch = async (url) => (url.startsWith("https://p.example") ? get(url) : { status: 200, url, headers: new Headers(), body: new TextEncoder().encode(JSON.stringify({ text: "word ".repeat(700) })) });
+  expect((await listen(openDb(dir), [get9], { service: "https://s.example/v1/audio/transcriptions", headers: {} }, undefined, few))[0]!.reason).toContain("only 700 words came back for 9 minutes");
   expect(get9.transcript).toBeFalsy();
+});
+
+test("a recording that gives nothing usable is remembered; a service that is down is asked again", async () => {
+  const db = openDb(dir);
+  db.run("insert or replace into items (id, url, source_url, source_name, title, teaser, text, kind, first_seen_at) values ('e','u','s','P','One','','','episode','2026-12-30')");
+  const unheard = () => (db.query("select unheard from items where id = 'e'").get() as { unheard: string | null }).unheard;
+  await listen(db, [episode()], program("down", "exit 1"), undefined, get);
+  expect(unheard()).toBeNull();
+  await listen(db, [episode({ minutes: null })], program("stuck", 'for i in $(seq 900); do echo "Thank you for watching."; done'), undefined, get);
+  expect(unheard()).toBe("it repeats the same words over and over");
 });

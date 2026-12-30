@@ -13,6 +13,8 @@ export type Item = {
   transcriptUrl?: string | null;
   audioUrl?: string | null;
   transcript?: string | null;
+  /** Why listening gave nothing usable; it is not tried again. */
+  unheard?: string | null;
   publishedAt: string | null;
   firstSeenAt: string;
 };
@@ -46,6 +48,9 @@ export type Edition = {
   writeUpNote: string | null;
   failedSources: { name: string; reason: string }[];
 };
+
+/** How the last `curio up` ended, for the page and doctor. */
+export type LastRun = { at: string; ok: boolean; reason: string };
 
 export type FetchReport = {
   fetched: number;

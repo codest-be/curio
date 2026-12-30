@@ -77,7 +77,7 @@ test("an OPML file gives its web feeds and nothing else", () => {
 });
 
 test("an always-on machine on UTC asks for the zone, and only Linux is asked at all", async () => {
-  const before = { home: process.env.XDG_CONFIG_HOME, zone: process.env.TZ };
+  const before = { home: process.env.XDG_CONFIG_HOME, zone: process.env.TZ ?? "UTC" };
   process.env.XDG_CONFIG_HOME = mkdtempSync(join(tmpdir(), "curio-config-"));
   process.env.TZ = "UTC";
   const answers = () => ({ "Sign in now": ["n"], ">": ["harbour.example"], "stay on": ["y"], "In which time zone": ["Brussels", "Europe/Brussels"] });
@@ -92,7 +92,6 @@ test("an always-on machine on UTC asks for the zone, and only Linux is asked at 
   } finally {
     if (before.home === undefined) delete process.env.XDG_CONFIG_HOME;
     else process.env.XDG_CONFIG_HOME = before.home;
-    if (before.zone === undefined) delete process.env.TZ;
-    else process.env.TZ = before.zone;
+    process.env.TZ = before.zone;
   }
 });

@@ -10,15 +10,16 @@ One command and one Claude skill. Each morning the command fetches your feeds, a
 5. **Read.** For the picks only: a feed that carries just a teaser gets its page fetched, and an episode or video its transcript.
 6. **Write up.** One call to `claude` for all picks. If it fails, the page shows the feeds' own teasers and the footer says why.
 7. **Render.** Plain string templates into a second folder; then the `site` link moves to it in one step, so a page is never half there.
-8. **Listen**, when that is set up ([listen.md](listen.md)). It takes about as long as the episode, so the page is there first.
+8. **Listen**, when that is set up ([listen.md](listen.md)). It takes about as long as the episode, so the page is there first. Three hours of sound a day is the most, the shortest episodes first.
+9. **Back up** the database, and write down how the run went. A run that fails builds the page again with the reason on it.
 
 ## The two files a person owns
-`sources.txt` has one feed a line, `rules.txt` one rule a line. Both are parsed strictly: a line that is not valid stops the command with the file, the line number, what it found and what is valid. A person sees every change Claude makes to them as a diff. Everything else in the workspace is made by the command: `.curio/db.sqlite`, `.site-a`, `.site-b` and the `site` link.
+`sources.txt` has one feed a line, `rules.txt` one rule a line. Both are parsed strictly: a line that is not valid stops the command with the file, the line number, what it found and what is valid. A person sees every change Claude makes to them as a diff. Everything else in the workspace is made by the command: `.curio`, `.site-a`, `.site-b` and the `site` link. `kept.txt` is a list for the person: `curio keep` adds a line, and nothing reads it to pick.
 
 Settings that belong to the machine, such as a time zone or a key, are in `~/.config/curio/env` with mode 0600, outside the workspace.
 
 ## The page
-A lead, compact rows that open to a summary and takeaways, how many items were left out, and an archive. No full text: you read on the publisher's site. The "Why this?" line is written by code from the rule that fired. A banner appears when the page is older than 26 hours, so a failure never looks like a quiet day. The only script on the page is for that banner.
+A lead, compact rows that open to a summary and takeaways, how many items were left out, and an archive. No full text: you read on the publisher's site. The "Why this?" line is written by code from the rule that fired. A banner says when and why the last run failed. Another appears when the page is older than 26 hours, for when nothing ran at all, so a failure never looks like a quiet day. The only script on the page is for that second banner. The styling is inside every page, so a page never arrives without it; only the fonts are files.
 
 Show notes are not what was said. An episode or video without a transcript shows them under that name, and gets no summary.
 

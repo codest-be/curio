@@ -91,6 +91,9 @@ export async function lingers(): Promise<boolean> {
   return (await run(["loginctl", "show-user", String(userInfo().uid), "--property=Linger", "--value"])).out === "yes";
 }
 
+/** What systemd says of the page's own small server, or null when the page is not shared. */
+export const pageServer = async () => (existsSync(unitFile()) ? (await run(["systemctl", "--user", "is-active", UNIT])).out || "off" : null);
+
 export async function keepRunning(say: (text: string) => void): Promise<string> {
   if (!(await lingers())) {
     say("\nTo let Curio run while nobody is logged in, this needs your password once:");

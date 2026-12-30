@@ -15,6 +15,7 @@ export type FeedEntry = {
 
 const MAX_TEXT = 20_000;
 const MAX_MARKUP = 200_000;
+const MAX_TAGS = 1_000_000; // each one costs about 400 bytes of memory
 const MAX_ENTRIES = 200; // the newest ones; chooseEntries keeps at most 50
 const NAMED: Record<string, string> = {
   amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", hellip: "…", mdash: "—", ndash: "–", lsquo: "‘", rsquo: "’", ldquo: "“", rdquo: "”",
@@ -165,6 +166,8 @@ function transcriptOf(n: Node, base: string): string | null {
   return offered[0] ? resolve(offered[0]["@_url"], base) : null;
 }
 
+export const readingMinutes = (words: number) => Math.ceil(words / 230);
+
 function minutesFrom(duration: string): number | null {
   const m = duration.trim().match(/^(?:(\d+):)?(?:(\d+):)?(\d+)$/);
   if (!m) return null;
@@ -191,7 +194,7 @@ function entry(n: Node, feedUrl: string, taken: Set<string>): FeedEntry | null {
   // a newsletter with a voice-over also has an enclosure, but no duration and a full text
   const audio = n["itunes:duration"] !== undefined || (words < 200 && recordingOf(n) !== undefined);
   const kind: Item["kind"] = n["yt:videoId"] !== undefined || host === "youtube.com" || host === "youtu.be" ? "video" : audio ? "episode" : "article";
-  const minutes = kind === "episode" ? minutesFrom(first(n, "itunes:duration")) : kind === "article" && words >= 200 ? Math.ceil(words / 230) : null;
+  const minutes = kind === "episode" ? minutesFrom(first(n, "itunes:duration")) : kind === "article" && words >= 200 ? readingMinutes(words) : null;
   const recording = kind === "episode" ? recordingOf(n) : undefined;
   return { url, title, teaser, text, kind, minutes, transcriptUrl: transcriptOf(n, feedUrl), audioUrl: recording ? resolve(recording, feedUrl) : null, publishedAt: dateOf(n) };
 }
@@ -220,6 +223,8 @@ function xhtmlAsMarkup(xml: string): string {
 /** RSS 2.0, Atom, RSS 1.0 (RDF), podcast and YouTube feeds. A page that is not a feed is a UserError. */
 export function parseFeed(xml: string, feedUrl: string): { name: string; items: FeedEntry[] } {
   let doc: Node;
+  let tags = 0;
+  for (let at = xml.indexOf("<"); at >= 0; at = xml.indexOf("<", at + 1)) if (++tags > MAX_TAGS) throw new UserError(`${feedUrl} has over ${MAX_TAGS} tags, too many for a real feed`, "Look for another feed of this site with: curio find <site>");
   try {
     // eslint-disable-next-line no-control-regex
     doc = parser.parse(xhtmlAsMarkup(xml.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "")));

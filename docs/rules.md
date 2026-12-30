@@ -28,7 +28,7 @@ One feed URL (http or https) per line, optional ` # label`. `allow host: <host>`
 6. The rest are `over the cap`.
 
 ## Freezing and the left-out count
-The first `up` of a day (local date, not UTC) stores the picks in order, each with its "why" line made by code: `You asked for "rust"` when a `want` line boosted it, else `You follow <source>`. A later run the same day changes nothing; only `up --fresh` re-picks. A day with no picks is frozen too.
+The first `up` of a day (local date, not UTC) stores the picks in order, each with its "why" line made by code: `You asked for "rust"` when a `want` line boosted it, else what the day looked like: `The newest of 41 new items` for a lead, `One of 3 new from <source>` or `New from <source>` for the others. Muted items are not counted. A later run the same day changes nothing; only `up --fresh` re-picks. A day with no picks is frozen too.
 
 `left out` is every item first seen in the window, from the sources you follow now, that is not a pick (muted ones included), shown at the end of the page.
 

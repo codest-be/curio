@@ -4,6 +4,10 @@ import { guardedFetch } from "./net.ts";
 import type { Item } from "./types.ts";
 
 const MAX_CHARS = 400_000;
+const MIN_WORDS = 40;
+const MIN_WORDS_A_MINUTE = 80; // 26 real shows in Dutch and English had 146 to 221
+const STRETCH = 3000;
+const MAX_SQUEEZE = 4; // the same shows: 2.4 at most; Whisper repeating itself: over 30
 const TIMING = /^(\d+:)?\d{1,2}:\d{2}[.,]\d{1,3}\s*-->/;
 
 type Segment = { body?: string; text?: string };
@@ -37,6 +41,18 @@ export function transcriptText(raw: string): string {
     if (parsed) return join((Array.isArray(parsed) ? parsed : parsed.segments ?? []).map((x) => String(x.body ?? x.text ?? "")));
   }
   return s.includes("-->") ? cues(s) : join(htmlToText(s).split("\n"));
+}
+
+/** Why this cannot be what was said in an episode of that length, or null when it can. */
+export function whatIsWrong(said: string, minutes: number | null): string | null {
+  const count = said.split(/\s+/).filter(Boolean).length;
+  if (count < MIN_WORDS) return "almost nothing was heard";
+  if (count < MIN_WORDS_A_MINUTE * (minutes ?? 0)) return `only ${count} words came back for ${minutes} minutes, so most of it is missing`;
+  for (let at = 0; at + STRETCH <= said.length; at += STRETCH) {
+    const stretch = Buffer.from(said.slice(at, at + STRETCH));
+    if (stretch.length / Bun.gzipSync(stretch).length > MAX_SQUEEZE) return "it repeats the same words over and over";
+  }
+  return null;
 }
 
 /** YouTube lists dubbed languages too; the audio track whose id ends in ".4" is the original recording. */
@@ -88,7 +104,7 @@ async function transcriptOf(item: Item, get: typeof guardedFetch): Promise<strin
 export async function fillTranscripts(db: Database, items: Item[], get = guardedFetch): Promise<void> {
   for (const item of items.filter((i) => i.kind !== "article" && !i.transcript)) {
     const text = await transcriptOf(item, get).catch(() => null);
-    if (!text) continue;
+    if (!text || (item.transcriptUrl && whatIsWrong(text, item.minutes))) continue; // such as a page that says "transcript coming soon"
     item.transcript = text;
     db.run("update items set transcript = ? where id = ?", [text, item.id]);
   }

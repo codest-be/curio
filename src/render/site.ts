@@ -2,8 +2,8 @@ import type { Database } from "bun:sqlite";
 import { existsSync, mkdirSync, readlinkSync, renameSync, rmdirSync, rmSync, symlinkSync, unlinkSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { editionDates, loadEdition } from "../edition";
-import { UserError, type Edition } from "../types";
-import { css, fonts } from "./assets";
+import { UserError, type Edition, type LastRun } from "../types";
+import { fonts } from "./assets";
 import { renderPages } from "./pages";
 
 /** The folder a link points at, or null when this is no link. */
@@ -26,9 +26,9 @@ function removeLink(path: string) {
 
 // Builds into one of two folders and points the site symlink at it with a single rename, so a reader never sees half a site or none.
 // On Windows a link cannot replace another, so there the page is gone for a moment.
-export async function renderSite(db: Database, workspace: string): Promise<{ files: number }> {
+export async function renderSite(db: Database, workspace: string, trouble: LastRun | null = null): Promise<{ files: number }> {
   const editions = editionDates(db).map((date) => loadEdition(db, date)).filter((e): e is Edition => e !== null);
-  const files: Record<string, string | Uint8Array> = { ...renderPages(editions), "assets/curio.css": css };
+  const files: Record<string, string | Uint8Array> = renderPages(editions, trouble);
   for (const [name, path] of Object.entries(fonts)) files[`assets/fonts/${name}`] = await Bun.file(path).bytes();
 
   const site = join(workspace, "site");

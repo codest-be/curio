@@ -29,6 +29,8 @@ ExecStart=${unitArg(curio)} up --dir ${unitArg(workspace)}
 Environment=${unitText(`PATH=${path}`)}${zone ? `\nEnvironment=TZ=${zone}` : ""}
 EnvironmentFile=-%h/.config/curio/env
 TimeoutStartSec=6h
+Nice=10
+MemoryMax=4G
 `,
   "curio.timer": `# ${MINE}
 [Unit]

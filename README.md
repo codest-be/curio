@@ -11,9 +11,9 @@ This repository is private for now and has no release yet. The code is [MIT](LIC
 
 ## A day with it
 
-At 06:30, or when your laptop wakes up, your own machine runs `curio up`. It fetches your feeds, drops what you muted, ranks the rest with one fixed formula, and asks Claude once for short write-ups of the picks. Then it builds a static page and swaps it in. You open it, on the laptop or on your phone over Tailscale, and read "Six new Articles", a lead and compact rows. Each row opens to a short summary and takeaways, a "Why this?" line, and a link to the publisher's page. At the end it says how many items were left out.
+At 06:30, or when your laptop wakes up, your own machine runs `curio up`. It fetches your feeds, drops what you muted, ranks the rest with one fixed formula, and asks Claude once for short write-ups of the picks. Then it builds a static page and swaps it in. You open it, on the laptop or on your phone over Tailscale, and read "Six new Picks · 4 to read, 2 to hear", a lead and compact rows. Each row opens to a short summary and takeaways, a "Why this?" line, and a link to the publisher's page. At the end it says how many items were left out.
 
-To change what you get, tell Claude "no more crypto". It shows you the line it wants to add to `rules.txt`, writes it after you agree, and checks the effect with `curio explain`. If Claude is down, the page is still built from the feeds' own teasers and the footer says "pending (reason)", and "teasers only" after three tries.
+To change what you get, tell Claude "no more crypto". It shows you the line it wants to add to `rules.txt`, writes it after you agree, and checks the effect with `curio explain`. If Claude is down, the page is still built from the feeds' own teasers and the footer says "pending (reason)", and "teasers only" after three tries. If a whole morning fails, the page says when and why.
 
 ## Install
 
@@ -93,10 +93,11 @@ CURIO_REPO="$PWD" CURIO_VERSION=local CURIO_DOWNLOAD_BASE="file://$PWD/dist" sh 
 | `init <dir>` | makes a workspace: `sources.txt`, `rules.txt`, `CLAUDE.md` |
 | `find <url>` | finds the feeds of a site |
 | `up [--fresh]` | fetch, pick, write up, build. Safe to repeat; `--fresh` picks again |
+| `keep <query>` | puts a pick in `kept.txt`: its place on the page, or a piece of its title |
 | `explain <query>` | which rule line decided an item |
 | `reference` | every valid line for `rules.txt` |
 | `workflow` | the next step, as exact commands |
-| `doctor` | checks the files, `claude` and the schedule |
+| `doctor` | checks the files, the last run, the disk, `claude` and the schedule |
 | `version` | prints the version |
 
 Options: `--dir <folder>` for the workspace, `--json` on `find`, `up`, `explain` and `doctor`. Exit codes: 0 done, 1 a problem you can fix, 2 wrong usage, 3 another `up` is running.
@@ -112,13 +113,29 @@ mute source: example.com/news
 
 A typo fails with the file, the line, and the valid forms. Words match whole words: `mute: sport` does not hide "Sports", so write a line for each form.
 
+## Update and remove
+
+To update, run the install line again. It replaces the program and leaves your folder alone.
+
+To remove Curio, in this order:
+
+```sh
+curio schedule off
+curio share off                      # only if you shared the page, on Linux
+rm ~/.local/bin/curio                # on Windows: del $HOME\.local\bin\curio.exe
+rm -r ~/.config/curio                # your settings, and a key if you put one there
+claude plugin uninstall curio@curio  # the skill, if you use Claude Code
+```
+
+The installer may have added a line with `.local/bin` to your shell's start file, such as `~/.zshrc`. Other programs use that folder too, so look before you take it out. Your feeds, rules, pages and `kept.txt` are in the folder you chose, such as `~/curio`: keep it or delete it.
+
 ## How it stays cheap and private
 
-- **One model call a day**, and a second one if something listens to podcasts for you. Only the write-up of the day's picks reaches Claude: their titles and the first 1500 characters, or what was said in an episode or video, at most 12 items. Fetching, deduping, ranking and the page are plain code. See [docs/lessons.md](docs/lessons.md) for why. A failed call is tried once more, on at most three runs a day, and `up --fresh` makes a new call because it has new picks.
+- **One model call a day**, and a second one if something listens to podcasts for you. Only the write-up of the day's picks reaches Claude: their titles and up to 6,000 characters, spread over the whole text, or what was said in an episode or video, at most 12 items. Fetching, deduping, ranking and the page are plain code. See [docs/lessons.md](docs/lessons.md) for why. A failed call is tried once more, on at most three runs a day, and `up --fresh` makes a new call because it has new picks.
 - **Your Claude sign-in.** The call goes through the `claude` on your machine, so it uses your subscription. If `ANTHROPIC_API_KEY` is set, `claude` uses that. Curio never prints or stores a key.
 - **No tools for the model.** The call has no tools, no settings and no workspace files, and runs in an empty temporary folder. Its answer is checked, and a bad one falls back to the teaser. Text from feeds is treated as data everywhere.
 - **Careful fetching.** A named User-Agent, conditional requests, size limits, rests for busy hosts, and a guard that refuses private addresses unless you allow one by name.
-- **Private by default.** The page is plain files without tracking. Its one small script only shows a banner when the page is more than 26 hours old. Publish it with `tailscale serve` to your own devices. There is no public mode, because the page holds publishers' summaries and links.
+- **Private by default.** The page is plain files without tracking. Its styling is inside the page, and its one small script only shows a banner when the page is more than 26 hours old. Publish it with `tailscale serve` to your own devices. There is no public mode, because the page holds publishers' summaries and links.
 
 ## Honest limits
 
@@ -128,7 +145,8 @@ A typo fails with the file, the line, and the valid forms. Words match whole wor
 - A podcast is summarised only when its feed links to a transcript, and a video only when YouTube has captions ([how Curio gets them](docs/listen.md#youtube-captions)). Otherwise you see the show notes, labelled so, unless you let a transcription service or your own machine listen: [docs/listen.md](docs/listen.md).
 - "Read" is only the browser's visited-link colour, per browser.
 - Write-ups need a signed-in `claude`. Without one you get teasers.
-- Not built: search, saving, taste ranking, accounts, notifications.
+- `keep` writes a line in a text file, no more: it does not change what is picked.
+- Not built: search, taste ranking, accounts, notifications.
 - Not proven yet: the install line against a real release, the Claude skill on Windows, a morning run by the schedule, and the page on a phone. `curio doctor` helps you find what is missing.
 
 ## Develop

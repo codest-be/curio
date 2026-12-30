@@ -2,7 +2,7 @@
 
 A podcast whose feed links to a transcript needs nothing: Curio reads the transcript. For the others, something has to listen: a service, your own server, or a program. Without this step they show their show notes.
 
-Only episodes that made the day's page are heard, one at a time, up to three hours long. The page is built first; the summaries join it when the listening is done.
+Only episodes that made the day's page are heard, one at a time, the shortest first, and at most three hours of sound a day. The page is built first; the summaries join it when the listening is done.
 
 ## The settings
 
@@ -23,6 +23,8 @@ CURIO_TRANSCRIBE_HEADERS=
 | `CURIO_TRANSCRIBE_HEADERS` | extra headers, as `name: value; other: value` |
 
 `curio doctor` says what is set and never shows the key. A variable in the environment wins over the file. Curio gives up after twice the length of the episode plus ten minutes.
+
+What comes back is checked before it is used: at least 80 words a minute (26 real shows in Dutch and English had 146 to 221), and not the same words over and over, which is what Whisper does when it gets stuck. An episode that fails the check, or takes too long, is not tried again. One that failed because the service was down is tried again on the next run. A transcript from the feed gets the same check, so a page that says "coming soon" is not taken for one.
 
 ## With a service
 

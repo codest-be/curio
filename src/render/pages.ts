@@ -1,6 +1,7 @@
 import { listTitle } from "../../look/titles";
 import { localDate } from "../edition";
-import type { Edition, Pick } from "../types";
+import type { Edition, LastRun, Pick } from "../types";
+import { css } from "./assets";
 import { h, plain, raw, safeHref } from "./html";
 import { sourceMark, sourcePlate } from "./mark";
 
@@ -25,7 +26,23 @@ const monthWords = (date: string) => {
   return Number.isNaN(d.getTime()) ? date : `${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 };
 
-const countTitle = (count: number, fresh: boolean) => `${count < NUMBERS.length ? NUMBERS[count] : count}${fresh ? " new" : ""} ${count === 1 ? "Article" : "Articles"}`;
+const KINDS = [
+  { kind: "article", name: "Article", todo: "to read" },
+  { kind: "episode", name: "Episode", todo: "to hear" },
+  { kind: "video", name: "Video", todo: "to watch" },
+] as const;
+
+const countTitle = (picks: Pick[], fresh: boolean) => {
+  const n = picks.length;
+  const only = KINDS.find((k) => picks.every((p) => p.item.kind === k.kind));
+  return `${n < NUMBERS.length ? NUMBERS[n] : n}${fresh ? " new" : ""} ${only?.name ?? "Pick"}${n === 1 ? "" : "s"}`;
+};
+
+/** "3 to read, 5 to hear", or nothing when the title already says it. */
+const mixOf = (picks: Pick[]) => {
+  const parts = KINDS.map((k) => ({ n: picks.filter((p) => p.item.kind === k.kind).length, todo: k.todo })).filter((k) => k.n);
+  return parts.length > 1 ? parts.map((k) => `${k.n} ${k.todo}`).join(", ") : "";
+};
 
 const clock = (iso: string) => {
   const d = new Date(iso);
@@ -105,9 +122,9 @@ const STALE_SCRIPT = `(function(){var b=document.body.dataset.built,s=document.g
 const OWL_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#8fd0d3"/><path d="M22 6C32 14 40 16 50 16C60 16 68 14 78 6C82 18 82 30 81 44C80 58 74 72 50 72C26 72 20 58 19 44C18 30 18 18 22 6Z" fill="#0a2e38"/><g fill="#fafaf6"><circle cx="36" cy="37" r="13"/><circle cx="64" cy="37" r="13"/></g><g fill="#0a2e38"><circle cx="36" cy="37" r="6.5"/><circle cx="64" cy="37" r="6.5"/></g><path d="M44 45H56L50 58Z" fill="#f4c431"/><path d="M6 62C22 58 38 60 50 68C62 60 78 58 94 62V92C78 88 62 90 50 97C38 90 22 88 6 92Z" fill="#fafaf6"/><path d="M48 67H52V96H48Z" fill="#0a2e38"/></svg>`;
 export const favicon = `data:image/svg+xml,${encodeURIComponent(OWL_SVG)}`;
 
-type Frame = { title: string; depth: 0 | 1; current: "today" | "earlier" | ""; body: Html; built?: string };
+type Frame = { title: string; depth: 0 | 1; current: "today" | "earlier" | ""; body: Html; built?: string; trouble?: LastRun | null };
 
-const shell = ({ title, depth, current, body, built }: Frame) => {
+const shell = ({ title, depth, current, body, built, trouble }: Frame) => {
   const up = depth ? "../" : "";
   const link = (path: string, label: string, key: Frame["current"]) => h`<a class="cs-bar-link" href="${up + path}index.html"${current === key ? raw(' aria-current="page"') : ""}>${label}</a>`;
   return h`<!doctype html>
@@ -120,7 +137,7 @@ const shell = ({ title, depth, current, body, built }: Frame) => {
 <meta name="robots" content="noindex">
 <title>${title}</title>
 <link rel="icon" href="${favicon}">
-<link rel="stylesheet" href="${up}assets/curio.css">
+<style>${raw(css(up))}</style>
 </head>
 <body class="curio"${built ? h` data-built="${built}"` : ""}>
 <a class="cs-skip" href="#page">Skip to the page</a>
@@ -128,11 +145,11 @@ const shell = ({ title, depth, current, body, built }: Frame) => {
   <div class="cs-bar-lead"><a href="${up}index.html"><span class="cs-wordmark" data-size="sm" role="img" aria-label="CurioStack"><span aria-hidden="true"><b>Curio</b>Stack</span></span></a></div>
   <nav class="cs-bar-nav" aria-label="Pages">${link("", "Today", "today")}${link("archive/", "Earlier", "earlier")}</nav>
 </div></header>
-<aside class="curio-stale" id="stale" role="status" hidden><b>This page is out of date.</b> It was built <span id="stale-age"></span> ago, so the morning run has probably failed. Run <code>curio doctor</code> to see why.</aside>
+${trouble ? h`<aside class="curio-stale" role="status"><b>The last run failed</b>, on ${dateWords(localDate(new Date(trouble.at)))} at ${clock(trouble.at)}: ${trouble.reason}</aside>` : h`<aside class="curio-stale" id="stale" role="status" hidden><b>This page is out of date.</b> It was built <span id="stale-age"></span> ago. The machine that makes it may be off. On that machine, <code>curio doctor</code> says more.</aside>`}
 <main class="cs-page" id="page" tabindex="-1"><div class="home">
 ${body}
 </div></main>
-${built ? h`<script>${raw(STALE_SCRIPT)}</script>` : ""}
+${built && !trouble ? h`<script>${raw(STALE_SCRIPT)}</script>` : ""}
 </body>
 </html>
 `.text;
@@ -147,14 +164,14 @@ const editionBody = (e: Edition, today: boolean, earlier: Near, later: Near, up:
   const quiet = picks.length === 0;
   const failed = e.failedSources.map((s) => `${s.name} (${s.reason})`).join(", ");
   return h`<header class="cs-page-head today-field"${quiet ? raw(" data-bare") : ""}>
-  <div class="today-count"><div class="cs-masthead"><p class="cs-eyebrow">${dateWords(e.date)}</p><h1 class="cs-greeting">${quiet ? (today ? "Today" : "Quiet day") : countTitle(picks.length, today)}</h1></div></div>
+  <div class="today-count"><div class="cs-masthead"><p class="cs-eyebrow">${dateWords(e.date)}${mixOf(picks) ? ` · ${mixOf(picks)}` : ""}</p><h1 class="cs-greeting">${quiet ? (today ? "Today" : "Quiet day") : countTitle(picks, today)}</h1></div></div>
   ${first ? lead(first, e.date) : ""}
 </header>
 <div class="today-list">
   ${rest.length ? h`<ol class="today-rows">${rest.map((p) => row(p, e.date))}</ol>` : ""}
   <footer class="today-end">
     <h2 class="today-end-title">${quiet ? "Nothing new today." : "That’s your stack."}</h2>
-    ${e.leftOut > 0 ? h`<p class="today-end-next">${e.leftOut} more left out by your rules and the cap. <code>curio explain</code> with a title says why.</p>` : ""}
+    ${e.leftOut > 0 ? h`<p class="today-end-next">${e.leftOut} more left out. Miss something? Tell Claude what you want more of, or ask it why.</p>` : ""}
     ${failed ? h`<p class="today-end-next">Could not reach: ${failed}.</p>` : ""}
     <div class="today-words">
       ${earlier ? h`<a class="cs-button" data-variant="link" href="${up + earlier.href}">${today ? "Yesterday’s edition" : "Earlier"}: ${dateWords(earlier.date)}</a>` : ""}
@@ -167,7 +184,7 @@ ${buildLine(e)}`;
 };
 
 const EMPTY = h`<header class="cs-page-head today-field" data-bare><div class="today-count"><div class="cs-masthead"><p class="cs-eyebrow">No edition yet</p><h1 class="cs-greeting">Today</h1></div></div></header>
-<div class="today-list"><footer class="today-end"><h2 class="today-end-title">Nothing built yet.</h2><p class="today-end-next">Run <code>curio up</code> once and this page fills in.</p></footer></div>`;
+<div class="today-list"><footer class="today-end"><h2 class="today-end-title">Nothing built yet.</h2><p class="today-end-next">This page fills in after the first good run. On the machine that makes it, that is <code>curio up</code>.</p></footer></div>`;
 
 const archiveBody = (editions: Edition[]) => {
   let month = "";
@@ -176,7 +193,7 @@ const archiveBody = (editions: Edition[]) => {
     const heading = monthWords(e.date) === month ? "" : ((month = monthWords(e.date)), h`<li class="curio-month"><h2 class="today-part-title">${month}</h2></li>`);
     return h`${heading}<li class="today-item"><a class="today-row" href="../${e.date}/index.html">
     <span class="today-mark"><span class="cs-row-thumb" aria-hidden="true">${raw(sourceMark(first?.item.sourceName ?? "Curio"))}</span></span>
-    <div class="today-row-text"><h3 class="today-row-title">${dateWords(e.date)}</h3><p class="today-meta"><span>${countTitle(e.picks.length, false)}</span>${first ? h`<span class="curio-lead">${listTitle(first.item.title)}</span>` : ""}</p></div>
+    <div class="today-row-text"><h3 class="today-row-title">${dateWords(e.date)}</h3><p class="today-meta"><span>${countTitle(e.picks, false)}</span>${first ? h`<span class="curio-lead">${listTitle(first.item.title)}</span>` : ""}</p></div>
     <span class="today-signs">${chevron(true)}</span></a></li>`;
   });
   return h`<header class="cs-page-head today-field" data-bare><div class="today-count"><div class="cs-masthead"><p class="cs-eyebrow">Every morning, kept</p><h1 class="cs-greeting">Earlier</h1></div></div></header>
@@ -185,15 +202,15 @@ ${editions[0] ? buildLine(editions[0]) : ""}`;
 };
 
 // Pure: editions in, files out. Keys are paths inside site/. An edition whose date is not YYYY-MM-DD is skipped, since the date becomes a folder name.
-export function renderPages(all: Edition[]): Record<string, string> {
+export function renderPages(all: Edition[], trouble: LastRun | null = null): Record<string, string> {
   const editions = all.filter((e) => DATE.test(e.date)).sort((a, b) => b.date.localeCompare(a.date));
   const near = (e: Edition | undefined): Near => (e ? { date: e.date, href: `${e.date}/index.html` } : null);
   const latest = editions[0];
   const files: Record<string, string> = {
     "index.html": shell(
       latest
-        ? { title: "Today · CurioStack", depth: 0, current: "today", built: latest.builtAt, body: editionBody(latest, true, near(editions[1]), null, "") }
-        : { title: "Today · CurioStack", depth: 0, current: "today", body: EMPTY },
+        ? { title: "Today · CurioStack", depth: 0, current: "today", built: latest.builtAt, trouble, body: editionBody(latest, true, near(editions[1]), null, "") }
+        : { title: "Today · CurioStack", depth: 0, current: "today", trouble, body: EMPTY },
     ),
     "archive/index.html": shell({ title: "Earlier · CurioStack", depth: 1, current: "earlier", built: latest?.builtAt, body: archiveBody(editions) }),
   };

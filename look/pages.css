@@ -45,9 +45,9 @@ body.curio { min-height: 100dvh; overflow-x: clip; background: var(--sheet); col
 .curio-why { margin-top: var(--s4); color: var(--text2); font: 400 0.90625rem / 1.4 var(--font-ui); }
 .curio-why b { color: var(--text); font-weight: 600; }
 .curio-more .today-words { margin-top: var(--s2); }
-.curio-more a:visited, .today-lead a:visited, .today-end a:visited { color: var(--text2); }
+.curio-more a:visited, .today-lead a:not(.cs-button):visited, .today-end a:visited { color: var(--text2); }
 .today-lead a.today-lead-plate:visited { color: inherit; }
-.today-field a:visited { color: var(--frame-ink2); }
+.today-field a:not(.cs-button):visited { color: var(--frame-ink2); }
 .today-lead .today-short { -webkit-line-clamp: unset; display: block; }
 .today-lead .curio-points { margin-top: var(--s4); color: var(--frame-ink); }
 .today-lead .curio-points li::before { background: var(--frame-ink2); }
