@@ -1,0 +1,16 @@
+# Changelog
+
+What changed for the person who uses Curio, newest first. The section of a version is its release notes, word for word.
+
+## 0.1.0
+
+The first release. Curio turns the feeds you follow into one page a day.
+
+- **One page a day.** At most 12 picks from your blogs, newsletters, podcasts and YouTube channels. Each has a short summary, takeaways and a link to the original.
+- **Set up by you or by your agent.** `curio setup` asks what you like and makes the first page. The README has a text to paste into your agent, which then does it with you.
+- **You decide what is on it.** Two plain text files hold your feeds and your rules. Tell Claude "no more crypto", and it shows you the line before it writes it. `curio explain` says why something was picked or left out.
+- **Every morning, by itself**, on a Mac, Linux or Windows. On a Linux machine that is always on, `curio share` shows the page to your own devices over Tailscale.
+- **Podcasts and videos** are summarised from their transcript when there is one. Your own machine or a transcription service can listen to the others.
+- **Private.** No account and no tracking. The summaries use your own Claude sign-in, about one call a day. Without Claude you get the feeds' own teasers.
+
+Good to know: the Windows program is not signed, so Smart App Control may refuse it.

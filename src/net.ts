@@ -4,8 +4,9 @@ import https from "node:https";
 import { isIP } from "node:net";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import { UserError } from "./types.ts";
+import pkg from "../package.json";
 
-export const USER_AGENT = "Curio/0.1 (+https://github.com/codest-be/curio)";
+export const USER_AGENT = `Curio/${pkg.version} (+https://github.com/codest-be/curio)`;
 const MAX_HOPS = 5;
 
 export type NetOptions = {
