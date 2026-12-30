@@ -1,0 +1,5 @@
+node_modules/
+dist/
+.curio/
+site/
+.DS_Store

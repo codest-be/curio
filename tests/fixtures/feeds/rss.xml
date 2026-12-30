@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>Garden Notes &amp; Tools</title>
+  <link>https://garden.example/</link>
+  <atom:link href="https://garden.example/feed.xml" rel="self" type="application/rss+xml"/>
+  <item>
+    <title>Pruning roses in winter</title>
+    <link>https://www.garden.example/roses/?utm_source=rss&amp;ref=feed#top</link>
+    <guid isPermaLink="false">tag:garden.example,2026:1</guid>
+    <pubDate>Mon, 28 Dec 2026 08:30:00 +0100</pubDate>
+    <description>&lt;p&gt;Short &lt;b&gt;summary&lt;/b&gt; of the roses post, caf&amp;eacute; style.&lt;/p&gt;</description>
+    <content:encoded><![CDATA[<p>Cut just above a bud.</p><script>evil()</script><p>Then <a href="/x">clean</a> the tools &amp; wait.</p>]]></content:encoded>
+  </item>
+  <item>
+    <title>No link here, guid is the address</title>
+    <guid>https://garden.example/compost</guid>
+    <dc:date>2026-12-27T10:00:00Z</dc:date>
+    <description>Compost basics.</description>
+  </item>
+  <item>
+    <title>Nothing to open</title>
+    <description>This one has no address at all.</description>
+  </item>
+  <item>
+    <title>Bad scheme</title>
+    <link>javascript:alert(1)</link>
+  </item>
+</channel>
+</rss>

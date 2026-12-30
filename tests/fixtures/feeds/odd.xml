@@ -1,0 +1,7 @@
+<rss version="2.0"><channel><title>Odd Dates</title>
+<item><title>wrong weekday</title><link>https://odd.example/1</link><pubDate>Fri, 28 Dec 2026 10:00:00 GMT</pubDate></item>
+<item><title>no zone</title><link>https://odd.example/2</link><pubDate>2026-12-28 10:00:00</pubDate></item>
+<item><title>garbage</title><link>https://odd.example/3</link><pubDate>last Tuesday-ish</pubDate></item>
+<item><title>epoch</title><link>https://odd.example/4</link><pubDate>Thu, 01 Jan 1970 00:00:00 GMT</pubDate></item>
+<item><title>unknown zone</title><link>https://odd.example/5</link><pubDate>Mon, 28 Dec 2026 10:00:00 XYZ</pubDate></item>
+</channel></rss>

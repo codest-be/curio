@@ -1,0 +1,9 @@
+{
+  "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
+  "name": "curio",
+  "version": "0.1.0",
+  "description": "Curio: your feeds as one page a day. Teaches Claude to change your reading rules through the curio command. Needs the curio command on PATH.",
+  "author": { "name": "Bjorn Vandenbussche" },
+  "license": "MIT",
+  "keywords": ["rss", "feeds", "reading", "curio"]
+}

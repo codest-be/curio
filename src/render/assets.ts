@@ -1,0 +1,19 @@
+import components from "../../look/components.css" with { type: "text" };
+import pages from "../../look/pages.css" with { type: "text" };
+import tokens from "../../look/tokens.css" with { type: "text" };
+import hanken from "../../look/fonts/hanken-grotesk-latin.woff2" with { type: "file" };
+import londrina from "../../look/fonts/londrina-solid-latin.woff2" with { type: "file" };
+import piazzollaItalic from "../../look/fonts/piazzolla-latin-italic.woff2" with { type: "file" };
+import piazzolla from "../../look/fonts/piazzolla-latin.woff2" with { type: "file" };
+
+// The app switches theme with data-theme; a static page follows the browser unless data-theme says otherwise.
+const dark = /:root\[data-theme="dark"\]\s*\{([^}]*)\}/.exec(tokens)?.[1] ?? "";
+
+export const css = `${tokens}\n@media (prefers-color-scheme: dark) { :root:not([data-theme]) {${dark}} }\n${components}\n${pages}`;
+
+export const fonts: Record<string, string> = {
+  "piazzolla-latin.woff2": piazzolla,
+  "piazzolla-latin-italic.woff2": piazzollaItalic,
+  "hanken-grotesk-latin.woff2": hanken,
+  "londrina-solid-latin.woff2": londrina,
+};

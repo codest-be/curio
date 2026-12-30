@@ -1,0 +1,62 @@
+export type Source = { url: string; label: string | null; allowPrivate: boolean };
+
+export type Item = {
+  id: string;
+  url: string;
+  sourceUrl: string;
+  sourceName: string;
+  title: string;
+  teaser: string;
+  text: string;
+  kind: "article" | "episode" | "video";
+  minutes: number | null;
+  transcriptUrl?: string | null;
+  audioUrl?: string | null;
+  transcript?: string | null;
+  publishedAt: string | null;
+  firstSeenAt: string;
+};
+
+export type Rule = { line: number; raw: string } & (
+  | { kind: "want" | "mute"; words: string }
+  | { kind: "mute source"; source: string }
+);
+
+export type Rules = { cap: number; rules: Rule[] };
+
+export type Verdict = {
+  item: Item;
+  score: number;
+  rule: Rule | null;
+  outcome: "picked" | "muted" | "over the cap" | "enough from this source";
+};
+
+export type WriteUp = { itemId: string; inShort: string; takeaways: string[] };
+
+export type WriteUpState = "ok" | "teasers only" | "pending";
+
+export type Pick = { item: Item; position: number; why: string; writeUp: WriteUp | null };
+
+export type Edition = {
+  date: string;
+  builtAt: string;
+  picks: Pick[];
+  leftOut: number;
+  writeUps: WriteUpState;
+  writeUpNote: string | null;
+  failedSources: { name: string; reason: string }[];
+};
+
+export type FetchReport = {
+  fetched: number;
+  unchanged: number;
+  newItems: number;
+  failed: { name: string; url: string; reason: string }[];
+  skipped: { url: string; reason: string }[];
+};
+
+export class UserError extends Error {
+  constructor(message: string, readonly hint?: string) {
+    super(message);
+  }
+}

@@ -1,0 +1,14 @@
+#!/bin/sh
+# Writes down what is said in a recording, with Whisper in a container that has no network.
+# Curio calls it with the recording's path when CURIO_TRANSCRIBE points here.
+set -eu
+model="${CURIO_WHISPER_MODEL:-$HOME/.local/share/curio/whisper.bin}"
+cpus="${CURIO_WHISPER_CPUS:-4}"
+image=ghcr.io/ggml-org/whisper.cpp@sha256:3dcfb1bd36fb280f5dee942fb8fcf7771a1e20d7092ce48c3df6d980230f8a1a
+[ -r "$model" ] || { echo "no Whisper model at $model, see docs/listen.md" >&2; exit 1; }
+recording=$(realpath "$1")
+# --init passes a stop on to Whisper; three hours of sound is the most it reads
+exec docker run --rm --init --network none --read-only --tmpfs /tmp:size=512m --cap-drop ALL --security-opt no-new-privileges \
+  --user 65534:65534 --pids-limit 256 --cpus "$cpus" --cpu-shares 128 --memory 4g \
+  -v "$model:/model.bin:ro" -v "$recording:/recording:ro" \
+  --entrypoint sh "$image" -c 'ffmpeg -v error -nostdin -t 10800 -i /recording -vn -ar 16000 -ac 1 /tmp/a.wav && exec whisper-cli -m /model.bin -f /tmp/a.wav -l auto -t "$0" -nt -np' "$cpus"

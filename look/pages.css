@@ -1,0 +1,76 @@
+/* What the static pages add to CurioStack's CSS: page reset, details rows, stale banner, footer. */
+html { background: var(--sheet); }
+html, body { margin: 0; }
+body.curio { min-height: 100dvh; overflow-x: clip; background: var(--sheet); color: var(--text); font: 400 var(--t-16) / 1.5 var(--font-ui); -webkit-font-smoothing: antialiased; }
+.curio *, .curio *::before, .curio *::after { box-sizing: border-box; }
+:where(.curio) :where(h1, h2, h3, p, ul, ol) { margin-block: 0; }
+:where(.curio) a { color: inherit; }
+.curio code { padding: 0.05em 0.3em; background: var(--fill); font: 0.9em var(--font-mono); }
+.curio .home { padding-bottom: var(--space-6); }
+.curio .cs-page { padding-bottom: 0; }
+.today-thumb .cs-mark { width: 100%; height: 100%; }
+.curio #page:focus { outline: none; }
+
+.curio-stale { padding: var(--s3) var(--gutter); background: var(--mark-sulphur); color: var(--mark-soot); font: 500 0.9375rem / 1.4 var(--font-ui); text-align: center; }
+.curio-stale[hidden] { display: none; }
+.curio-stale code { background: rgb(22 26 28 / 0.12); white-space: nowrap; }
+
+.curio .today-field .cs-eyebrow { position: static; width: auto; height: auto; margin: 0 0 var(--s1); overflow: visible; clip-path: none; white-space: normal; color: var(--frame-ink2); font: 500 var(--t-16) / 1.3 var(--font-ui); }
+.curio .today-field[data-bare] .cs-eyebrow { margin-bottom: var(--s3); }
+.curio .today-field .cs-masthead { padding-bottom: var(--s2); }
+.curio .today-field[data-bare] .cs-masthead { padding-bottom: 0; }
+.curio-kind { color: var(--text); font-weight: 500; }
+.today-field .curio-kind { color: var(--frame-ink); }
+
+.today-item { list-style: none; }
+.today-row-title, .today-lead-title { overflow-wrap: anywhere; }
+.today-item + .today-item { border-top: 1px solid var(--line); }
+.today-item > a.today-row { color: inherit; text-decoration: none; }
+.curio-item > summary { list-style: none; cursor: pointer; }
+.curio-item > summary::-webkit-details-marker { display: none; }
+.curio-item > summary:focus-visible, a.today-row:focus-visible { outline-offset: -2px; }
+@media (hover: hover) { :is(.curio-item > summary, a.today-row):hover .today-row-title { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.16em; } }
+.curio-item[open] > summary .today-row-title { text-decoration: none; }
+.curio-chev { box-sizing: content-box; width: 0.875rem; height: 0.875rem; padding: calc((var(--touch-min) - 0.875rem) / 2); fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: square; color: var(--sign); transition: transform var(--d2) var(--ease); }
+.curio-item[open] .curio-chev { transform: rotate(180deg); color: var(--text); }
+@media (hover: hover) { :is(.curio-item > summary, a.today-row):hover .curio-chev { color: var(--text); } }
+.today-row .today-signs { margin-right: -0.5rem; }
+
+.curio-more { max-width: calc(2.5rem + 1.125rem + 40rem); padding: 0 0 1.5rem calc(2.5rem + 1.125rem); }
+.curio-label { margin-bottom: var(--s1); color: var(--text2); font: 600 var(--t-13) / 1.2 var(--font-ui); letter-spacing: 0.06em; text-transform: uppercase; }
+.curio-short { font: 400 var(--t-18) / 1.55 var(--font-reading); text-wrap: pretty; }
+.curio-points { display: grid; gap: var(--s2); margin-top: var(--s4); padding: 0; list-style: none; font: 400 var(--t-16) / 1.5 var(--font-reading); text-wrap: pretty; }
+.curio-points li { position: relative; padding-left: 1.125rem; }
+.curio-points li::before { content: ""; position: absolute; top: 0.62em; left: 0; width: 0.375rem; height: 0.375rem; background: var(--sign); }
+.curio-why { margin-top: var(--s4); color: var(--text2); font: 400 0.90625rem / 1.4 var(--font-ui); }
+.curio-why b { color: var(--text); font-weight: 600; }
+.curio-more .today-words { margin-top: var(--s2); }
+.curio-more a:visited, .today-lead a:visited, .today-end a:visited { color: var(--text2); }
+.today-lead a.today-lead-plate:visited { color: inherit; }
+.today-field a:visited { color: var(--frame-ink2); }
+.today-lead .today-short { -webkit-line-clamp: unset; display: block; }
+.today-lead .curio-points { margin-top: var(--s4); color: var(--frame-ink); }
+.today-lead .curio-points li::before { background: var(--frame-ink2); }
+
+.curio-month { list-style: none; }
+.curio-month .today-part-title { margin-top: var(--s6); }
+.curio-month:first-child .today-part-title { margin-top: var(--s5); }
+.curio-lead { min-width: 0; }
+.today-end a.cs-button { text-decoration: underline; }
+
+.curio-foot { display: grid; gap: var(--s1); margin-top: var(--s6); padding-top: var(--s4); border-top: 1px solid var(--line); color: var(--text2); font: 400 var(--t-13) / 1.5 var(--font-ui); }
+.curio-foot b { color: var(--text); font-weight: 600; }
+
+.cs-bar-link { font-size: var(--t-16); }
+.today-mark-length { color: var(--text2); }
+
+@media (max-width: 47.5em) {
+  .today-row .today-meta { flex-wrap: wrap; }
+  .today-row .today-meta > * { flex: 0 1 auto; white-space: nowrap; }
+  .today-row .today-meta > :first-child { white-space: normal; }
+  .curio-more { padding-left: calc(3.25rem + var(--s3)); padding-right: 0; }
+  .today-short { position: static; display: block; grid-column: 1 / -1; grid-row: 3; width: auto; height: auto; margin: var(--s3) 0 0; overflow: visible; clip-path: none; white-space: normal; font-size: 1.0625rem; }
+  .today-lead .curio-points { grid-column: 1 / -1; grid-row: 4; }
+  .today-lead .today-signs { grid-row: 5; padding-top: var(--s4); }
+  .today-lead .today-why { grid-row: 6; margin-top: var(--s3); }
+}

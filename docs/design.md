@@ -1,0 +1,37 @@
+# Curio: design
+
+One command and one Claude skill. Each morning the command fetches your feeds, applies fixed plain-text rules, and builds a static page: at most 12 picks, each with a short write-up and a link to the original. Claude edits your rules, the command applies them, and the only model call is the write-up of the day's picks.
+
+## A day
+1. **Fetch.** Conditional requests with a User-Agent that names Curio, at most 16 MB a feed. A host that answers 429 or 503 rests for 30 minutes, or longer if it asks.
+2. **Dedupe.** An item's id is a hash of its canonical address: https, no `www`, no tracking parameters. The same title within 48 hours counts once.
+3. **Rank.** The formula, the per-source limit and the number of picks are in [rules.md](rules.md). `src/rank.ts` holds them, and the golden test asserts exact ids.
+4. **Freeze.** The first `up` of a day stores the picks. A later run only retries missing write-ups, at most three runs a day. `up --fresh` is the only way to pick again.
+5. **Read.** For the picks only: a feed that carries just a teaser gets its page fetched, and an episode or video its transcript.
+6. **Write up.** One call to `claude` for all picks. If it fails, the page shows the feeds' own teasers and the footer says why.
+7. **Render.** Plain string templates into a second folder; then the `site` link moves to it in one step, so a page is never half there.
+8. **Listen**, when that is set up ([listen.md](listen.md)). It takes about as long as the episode, so the page is there first.
+
+## The two files a person owns
+`sources.txt` has one feed a line, `rules.txt` one rule a line. Both are parsed strictly: a line that is not valid stops the command with the file, the line number, what it found and what is valid. A person sees every change Claude makes to them as a diff. Everything else in the workspace is made by the command: `.curio/db.sqlite`, `.site-a`, `.site-b` and the `site` link.
+
+Settings that belong to the machine, such as a time zone or a key, are in `~/.config/curio/env` with mode 0600, outside the workspace.
+
+## The page
+A lead, compact rows that open to a summary and takeaways, how many items were left out, and an archive. No full text: you read on the publisher's site. The "Why this?" line is written by code from the rule that fired. A banner appears when the page is older than 26 hours, so a failure never looks like a quiet day. The only script on the page is for that banner.
+
+Show notes are not what was said. An episode or video without a transcript shows them under that name, and gets no summary.
+
+## The skill
+`skills/curio/SKILL.md` says when to use Curio and what never to do. The steps come from `curio workflow`, which looks at the workspace and prints the exact next commands, so they always match the installed version.
+
+## Safety
+- **The model gets no tools.** `claude` runs without tools, settings, MCP servers or session, in an empty temporary folder, with a time limit and a spending limit. One list in `src/writeup.ts` holds the flags, and `curio doctor` checks that the installed `claude` still knows them.
+- **Its answer is checked.** Unknown ids, text that is too long, HTML and addresses are refused, and the item falls back to its teaser.
+- **The network is guarded.** Every request goes through `guardedFetch`. It refuses private, loopback and tailnet addresses, checks again on each redirect, and connects to the address it checked. `allow host:` in `sources.txt` is the way to follow a feed at home.
+- **Text from outside is data**: in the prompt, on the page and in the terminal.
+- **Keys** are never printed or logged. `curio doctor` only says whether one is set.
+- **The page stays private.** `curio share` serves it on 127.0.0.1 and lets `tailscale serve` show it to your own devices. It refuses a port that Tailscale Funnel opens to the internet. There is no public mode, because the page holds publishers' summaries, and publishers reserve rights on AI use and republishing.
+
+## Left out on purpose
+Full text, search, accounts, notifications, a player, and a ranking that learns. [lessons.md](lessons.md) says what the reader before Curio taught about most of these.

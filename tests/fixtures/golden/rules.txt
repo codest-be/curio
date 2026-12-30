@@ -1,0 +1,8 @@
+# golden rules: do not edit; a new meaning needs a new keyword
+cap: 10
+want: rust
+want: économie
+want: economie
+mute: crypto
+mute: voetbal
+mute source: sport.example/news

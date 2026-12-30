@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title type="html">Atom &amp;amp; Co</title>
+  <entry>
+    <title>First entry</title>
+    <link rel="self" href="https://atom.example/api/1"/>
+    <link rel="alternate" type="text/html" href="/posts/one"/>
+    <id>urn:uuid:1</id>
+    <published>2026-12-26T09:00:00-05:00</published>
+    <updated>2026-12-29T09:00:00Z</updated>
+    <summary>The summary.</summary>
+    <content type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml"><p>Full <em>body</em> in xhtml.</p></div></content>
+  </entry>
+  <entry>
+    <title>Updated only</title>
+    <link href="https://atom.example/posts/two"/>
+    <updated>2026-12-25T00:00:00Z</updated>
+    <content type="text">Plain text content</content>
+  </entry>
+</feed>

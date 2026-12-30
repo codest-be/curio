@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+<channel><title>The Long Show</title>
+  <item>
+    <title>Episode 12: Soil</title>
+    <link>https://show.example/12</link>
+    <enclosure url="https://cdn.example/12.mp3" length="123" type="audio/mpeg"/>
+    <itunes:duration>1:02:30</itunes:duration>
+    <pubDate>Tue, 29 Dec 2026 06:00:00 GMT</pubDate>
+    <itunes:summary>Show notes about soil.</itunes:summary>
+  </item>
+  <item>
+    <title>Episode 11: Seconds</title>
+    <link>https://show.example/11</link>
+    <enclosure url="https://cdn.example/11.mp3" type="audio/mpeg"/>
+    <itunes:duration>2700</itunes:duration>
+    <pubDate>Tue, 22 Dec 2026 06:00:00 GMT</pubDate>
+  </item>
+</channel></rss>

@@ -1,0 +1,37 @@
+import { Database } from "bun:sqlite";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+
+const SCHEMA = `
+create table if not exists sources (
+  url text primary key, name text, etag text, last_modified text,
+  last_ok_at text, rest_until text, last_error text
+);
+create table if not exists items (
+  id text primary key, url text not null, source_url text not null, source_name text not null,
+  title text not null, teaser text not null, text text not null, kind text not null,
+  minutes integer, published_at text, first_seen_at text not null,
+  transcript_url text, audio_url text, transcript text
+);
+create index if not exists items_seen on items(first_seen_at);
+create table if not exists editions (
+  date text primary key, built_at text not null, left_out integer not null,
+  write_up_runs integer not null default 0, write_up_note text
+);
+create table if not exists picks (
+  date text not null references editions(date), item_id text not null references items(id),
+  position integer not null, why text not null, in_short text, takeaways_json text,
+  primary key (date, item_id)
+);
+`;
+
+export function openDb(workspace: string): Database {
+  mkdirSync(join(workspace, ".curio"), { recursive: true });
+  const db = new Database(join(workspace, ".curio", "db.sqlite"));
+  db.run("pragma journal_mode = wal");
+  db.run("pragma foreign_keys = on");
+  for (const statement of SCHEMA.split(";").filter((s) => s.trim())) db.run(statement);
+  const have = new Set((db.query("pragma table_info(items)").all() as { name: string }[]).map((c) => c.name));
+  for (const column of ["transcript_url", "audio_url", "transcript"]) if (!have.has(column)) db.run(`alter table items add column ${column} text`);
+  return db;
+}

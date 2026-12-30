@@ -1,0 +1,13 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "curio",
+  "description": "The Curio skill for Claude Code.",
+  "owner": { "name": "Codest" },
+  "plugins": [
+    {
+      "name": "curio",
+      "source": "./",
+      "description": "Change what your daily Curio page shows by telling Claude, e.g. \"less sport\"."
+    }
+  ]
+}

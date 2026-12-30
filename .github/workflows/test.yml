@@ -1,0 +1,86 @@
+name: test
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - run: bun install --frozen-lockfile
+      - run: bun run check
+  build:
+    runs-on: macos-latest   # the same as a release: only a Mac signs the Mac program
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dist
+          path: dist/
+          retention-days: 3
+  smoke:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, file: curio-linux-x64 }
+          - { os: ubuntu-24.04-arm, file: curio-linux-arm64 }
+          - { os: macos-latest, file: curio-darwin-arm64 }
+          - { os: macos-15-intel, file: curio-darwin-x64 }
+          - { os: windows-latest, file: curio-windows-x64.exe }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: dist
+          path: dist
+      - if: runner.os != 'Windows'
+        run: chmod +x dist/curio-*
+      - run: bun scripts/smoke.ts dist/${{ matrix.file }}
+      - name: The installer and the daily task work on Windows
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $env:CURIO_REPO = 'local/curio'; $env:CURIO_VERSION = 'test'; $env:CURIO_DOWNLOAD_BASE = "$PWD\dist"
+          Get-Content -Raw install.ps1 | Invoke-Expression
+          $curio = "$HOME\.local\bin\curio.exe"
+          & $curio init reading
+          Set-Content reading\sources.txt 'https://github.blog/feed/'
+          & $curio schedule on --dir reading
+          if ($LASTEXITCODE) { exit 1 }
+          Start-ScheduledTask -TaskName Curio
+          foreach ($i in 1..30) { if (Test-Path reading\site\index.html) { break }; Start-Sleep 2 }
+          Get-ScheduledTaskInfo -TaskName Curio
+          if (-not (Test-Path reading\site\index.html)) { Write-Host 'The daily task made no page'; exit 1 }
+          Write-Host 'The daily task made a page'
+          & $curio schedule off
+          exit $LASTEXITCODE
+      - name: The daily timer works on Linux
+        if: matrix.file == 'curio-linux-x64'
+        run: |
+          sudo loginctl enable-linger "$USER"
+          export XDG_RUNTIME_DIR=/run/user/$(id -u)
+          for i in $(seq 10); do systemctl --user show-environment >/dev/null 2>&1 && break; sleep 1; done
+          curio="$PWD/dist/curio-linux-x64"
+          "$curio" init "my reading"
+          echo 'https://github.blog/feed/' > "my reading/sources.txt"
+          "$curio" schedule on --dir "my reading"
+          systemctl --user list-timers curio.timer --no-pager
+          systemctl --user start curio.service
+          test -f "my reading/site/index.html" && echo "The timer's job made a page"
+          "$curio" schedule off
+          ! systemctl --user is-active curio.timer

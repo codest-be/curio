@@ -1,0 +1,12 @@
+# an Atom feed, and a busy RSS feed
+https://martinfowler.com/feed.atom  # Martin Fowler
+https://github.blog/feed/  # GitHub Blog
+# Dutch, many short items
+https://tweakers.net/feeds/nieuws.xml  # Tweakers
+# episodes with a transcript, then a podcast whose newest episodes have none
+https://api.substack.com/feed/podcast/458709.rss  # The Pragmatic Engineer
+https://rss.buzzsprout.com/1422892.rss  # Buzzsprout podcast
+# videos with captions in many languages
+https://www.youtube.com/feeds/videos.xml?channel_id=UC3RKA4vunFAfrfxiJhPEplw  # YouTube channel
+# must fail: an expired certificate
+https://expired.badssl.com/feed.xml  # expired certificate

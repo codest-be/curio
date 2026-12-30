@@ -1,0 +1,90 @@
+import type { Database } from "bun:sqlite";
+import { sendable } from "./writeup.ts";
+import { UserError, type Edition, type Item, type Pick, type Verdict, type WriteUp, type WriteUpState } from "./types.ts";
+
+export const MAX_WRITE_UP_RUNS = 3;
+
+export function localDate(now: Date): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+}
+
+type Row = Record<string, any>;
+const toItem = (r: Row): Item => ({
+  id: r.id, url: r.url, sourceUrl: r.source_url, sourceName: r.source_name, title: r.title, teaser: r.teaser,
+  text: r.text, kind: r.kind, minutes: r.minutes, publishedAt: r.published_at, firstSeenAt: r.first_seen_at,
+  transcriptUrl: r.transcript_url, audioUrl: r.audio_url, transcript: r.transcript,
+});
+
+// What "since the last edition" means: first seen after the latest edition of an earlier day was built, so
+// a week away gives a week of items. Once today's edition exists the window ends at its build time, so
+// explain and a rerun see the same items the freeze saw; `fresh` looks up to now again.
+export function windowItems(db: Database, date: string, now: Date, fresh = false): Item[] {
+  const prev = db.query("select built_at from editions where date < ? order by date desc limit 1").get(date) as Row | null;
+  const cur = fresh ? null : (db.query("select built_at from editions where date = ?").get(date) as Row | null);
+  const rows = db
+    .query("select * from items where first_seen_at > ? and first_seen_at <= ?")
+    .all(prev?.built_at ?? "", cur?.built_at ?? now.toISOString());
+  return (rows as Row[]).map(toItem);
+}
+
+const why = (v: Verdict) => (v.rule?.kind === "want" ? `You asked for "${v.rule.words}"` : `You follow ${v.item.sourceName}`);
+
+// First call of a day freezes; later calls change nothing. `fresh` is the only way to re-pick.
+export function freeze(db: Database, date: string, verdicts: Verdict[], now: Date, fresh = false): void {
+  db.transaction(() => {
+    if (fresh) {
+      db.run("delete from picks where date = ?", [date]);
+      db.run("delete from editions where date = ?", [date]);
+    }
+    if (db.query("select 1 from editions where date = ?").get(date)) return;
+    const picked = verdicts.filter((v) => v.outcome === "picked");
+    db.run("insert into editions (date, built_at, left_out) values (?, ?, ?)", [date, now.toISOString(), verdicts.length - picked.length]);
+    picked.forEach((v, i) => db.run("insert into picks (date, item_id, position, why) values (?, ?, ?, ?)", [date, v.item.id, i + 1, why(v)]));
+  })();
+}
+
+export function loadEdition(db: Database, date: string): Edition | null {
+  const e = db.query("select * from editions where date = ?").get(date) as Row | null;
+  if (!e) return null;
+  const rows = db
+    .query("select i.*, p.position, p.why, p.in_short, p.takeaways_json from picks p join items i on i.id = p.item_id where p.date = ? order by p.position")
+    .all(date) as Row[];
+  const picks: Pick[] = rows.map((r) => ({
+    item: toItem(r),
+    position: r.position,
+    why: r.why,
+    writeUp: r.in_short == null ? null : { itemId: r.id, inShort: r.in_short, takeaways: JSON.parse(r.takeaways_json ?? "[]") },
+  }));
+  const missing = picks.some((p) => !p.writeUp && sendable([p.item]).length);
+  const writeUps: WriteUpState = !missing ? "ok" : e.write_up_runs >= MAX_WRITE_UP_RUNS ? "teasers only" : "pending";
+  const failed = db.query("select name, url, last_error from sources where last_error is not null order by url").all() as Row[];
+  return {
+    date, builtAt: e.built_at, picks, leftOut: e.left_out, writeUps, writeUpNote: e.write_up_note,
+    failedSources: failed.map((f) => ({ name: f.name ?? f.url, reason: f.last_error })),
+  };
+}
+
+export const editionDates = (db: Database): string[] =>
+  (db.query("select date from editions order by date desc").all() as Row[]).map((r) => r.date);
+
+// Every call counts as one run, also a failed one (pass an empty list and the reason as the note).
+export function saveWriteUps(db: Database, date: string, writeUps: WriteUp[], note: string | null): void {
+  db.transaction(() => {
+    const done = db.run("update editions set write_up_runs = write_up_runs + 1, write_up_note = ? where date = ?", [note, date]);
+    if (!done.changes) throw new UserError(`No edition for ${date}.`, "Run `curio up` first.");
+    for (const w of writeUps)
+      db.run("update picks set in_short = ?, takeaways_json = ? where date = ? and item_id = ?", [w.inShort, JSON.stringify(w.takeaways), date, w.itemId]);
+  })();
+}
+
+export const canStillWriteUp = (db: Database, date: string): boolean =>
+  db.query("select 1 from editions where date = ? and write_up_runs < ?").get(date, MAX_WRITE_UP_RUNS) !== null;
+
+export function missingWriteUps(db: Database, date: string): Item[] {
+  if (!canStillWriteUp(db, date)) return [];
+  const rows = db
+    .query("select i.* from picks p join items i on i.id = p.item_id where p.date = ? and p.in_short is null order by p.position")
+    .all(date) as Row[];
+  return sendable(rows.map(toItem)).map((s) => s.item);
+}

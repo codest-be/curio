@@ -1,0 +1,49 @@
+// Drives a built curio the way a person would, without a model or the internet: bun scripts/smoke.ts dist/curio-darwin-arm64
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { $ } from "bun";
+
+const curio = resolve(Bun.argv[2] ?? "");
+const root = mkdtempSync(join(tmpdir(), "curio smoke-"));
+const ws = join(root, "my reading");
+let title = "First tide";
+const feed = Bun.serve({
+  port: 0,
+  hostname: "127.0.0.1",
+  fetch: () => new Response(`<rss version="2.0"><channel><title>Harbour</title><item><title>${title}</title><link>https://harbour.example/${encodeURIComponent(title)}</link><pubDate>${new Date().toUTCString()}</pubDate><description>${"The boats come in with the tide. ".repeat(8)}</description></item></channel></rss>`, { headers: { "content-type": "application/rss+xml" } }),
+});
+
+async function run(...args: string[]) {
+  const p = Bun.spawn([curio, ...args], { stdin: "ignore", stdout: "pipe", stderr: "pipe", env: { ...process.env, PATH: "", Path: "", HOME: root, USERPROFILE: root } });
+  const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
+  return { code, text: out + err };
+}
+function check(what: string, ok: boolean, detail = "") {
+  console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok ? "" : `\n${detail}`}`);
+  if (!ok) process.exitCode = 1;
+}
+
+try {
+  const version = await run("version");
+  check("starts", version.code === 0, version.text);
+  check("makes a workspace in a folder with spaces", (await run("init", ws)).code === 0);
+  await Bun.write(join(ws, "sources.txt"), `allow host: 127.0.0.1\nhttp://127.0.0.1:${feed.port}/feed\n`);
+  const claude = join(root, ".local", "bin", process.platform === "win32" ? "claude.exe" : "claude");
+  await $`bun build --compile ${join(import.meta.dir, "fake-claude.ts")} --outfile ${claude}`.quiet();
+  const page = () => (existsSync(join(ws, "site", "index.html")) ? readFileSync(join(ws, "site", "index.html"), "utf8") : "");
+  // Three builds use both folders behind the link, and the first of them again.
+  for (const next of ["First tide", "Second tide", "Third tide"]) {
+    title = next;
+    const up = await run("up", "--fresh", "--dir", ws);
+    check(`builds a page with "${next}"`, up.code === 0 && page().includes(next), up.text);
+  }
+  check("claude gets every argument and the text whole", page().includes("Told by the stand-in – é ok."), (await run("up", "--dir", ws)).text);
+  check("keeps the font files", existsSync(join(ws, "site", "assets", "fonts", "piazzolla-latin.woff2")));
+  check("doctor reads the rules", (await run("doctor", "--dir", ws)).text.includes("cap 10"));
+  const asks = await run("setup");
+  check("setup without a person says what to use instead", asks.code === 2 && asks.text.includes("curio init"), asks.text);
+} finally {
+  feed.stop(true);
+  rmSync(root, { recursive: true, force: true });
+}

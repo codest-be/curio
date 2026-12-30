@@ -1,0 +1,120 @@
+# Curio
+
+Curio turns the feeds you follow into one page a day: at most 12 picks, each with a short write-up and a link to the original site. It is a command-line tool, `curio`, and one Claude skill. You keep two plain text files. Claude edits them when you say "no more crypto", and the tool applies them.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/today-dark.png">
+  <img src="docs/images/today.png" alt="A Curio page: the date, a lead story with a summary and takeaways, and compact rows below it. The stories are made up.">
+</picture>
+
+This repository is private for now and has no release yet. The code is [MIT](LICENSE); the three fonts keep their own licence, next to them in `look/fonts`.
+
+## A day with it
+
+At 06:30, or when your laptop wakes up, your own machine runs `curio up`. It fetches your feeds, drops what you muted, ranks the rest with one fixed formula, and asks Claude once for short write-ups of the picks. Then it builds a static page and swaps it in. You open it, on the laptop or on your phone over Tailscale, and read "Six new Articles", a lead and compact rows. Each row opens to a short summary and takeaways, a "Why this?" line, and a link to the publisher's page. At the end it says how many items were left out.
+
+To change what you get, tell Claude "no more crypto". It shows you the line it wants to add to `rules.txt`, writes it after you agree, and checks the effect with `curio explain`. If Claude is down, the page is still built from the feeds' own teasers and the footer says "pending (reason)", and "teasers only" after three tries.
+
+## Install
+
+Once the repository is public and has a release, one line installs it and starts the setup.
+
+On a Mac or Linux:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/codest-be/curio/main/install.sh | sh
+```
+
+On Windows, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/codest-be/curio/main/install.ps1 | iex
+```
+
+It picks the file for your system, checks it against `SHA256SUMS`, starts it once, and only then puts it in `~/.local/bin`. It needs no administrator. If you have Claude Code it also adds the skill. Then `curio setup` asks what you like, makes your first page and opens it:
+
+```
+Which sites, blogs, podcasts or YouTube channels do you like?
+> github.blog
+  ✓ The GitHub Blog
+Anything you want more of?
+> claude, sqlite
+Make a new page every morning? [Y/n]
+```
+
+Give it the OPML file from another reader and it takes all your feeds at once. Run `curio setup` again whenever you want to add more; it then picks today again, with new summaries.
+
+### From a checkout (today)
+
+There is no release yet, so build it yourself. You need [Bun](https://bun.sh).
+
+```sh
+git clone <this repository> curio && cd curio
+bun install
+bun run build darwin-arm64                      # or linux-x64, linux-arm64, windows-x64, ...
+CURIO_REPO="$PWD" CURIO_VERSION=local CURIO_DOWNLOAD_BASE="file://$PWD/dist" sh install.sh
+```
+
+## Where it runs
+
+| | How | The page |
+| --- | --- | --- |
+| **Your laptop** | `curio setup`, and it runs each morning or when the laptop wakes up | `curio open` |
+| **A machine that is always on** | the same; on Linux, say yes when it asks whether the machine stays on ([docs/run-daily.md](docs/run-daily.md)) | on your phone, over Tailscale |
+
+| Command | What it does |
+| --- | --- |
+| `setup [dir]` | asks what you like, makes the first page and opens it |
+| `open` | opens today's page |
+| `schedule on\|off` | makes the page every morning, or stops that |
+| `share on\|off` | shows the page to your own devices on Tailscale, or stops that (Linux) |
+| `init <dir>` | makes a workspace: `sources.txt`, `rules.txt`, `CLAUDE.md` |
+| `find <url>` | finds the feeds of a site |
+| `up [--fresh]` | fetch, pick, write up, build. Safe to repeat; `--fresh` picks again |
+| `explain <query>` | which rule line decided an item |
+| `reference` | every valid line for `rules.txt` |
+| `workflow` | the next step, as exact commands |
+| `doctor` | checks the files, `claude` and the schedule |
+| `version` | prints the version |
+
+Options: `--dir <folder>` for the workspace, `--json` on `find`, `up`, `explain` and `doctor`. Exit codes: 0 done, 1 a problem you can fix, 2 wrong usage, 3 another `up` is running.
+
+`rules.txt` looks like this, one rule per line:
+
+```
+cap: 10
+want: rust
+mute: crypto
+mute source: example.com/news
+```
+
+A typo fails with the file, the line, and the valid forms. Words match whole words: `mute: sport` does not hide "Sports", so write a line for each form.
+
+## How it stays cheap and private
+
+- **One model call a day**, and a second one if something listens to podcasts for you. Only the write-up of the day's picks reaches Claude: their titles and the first 1500 characters, or what was said in an episode or video, at most 12 items. Fetching, deduping, ranking and the page are plain code. See [docs/lessons.md](docs/lessons.md) for why. A failed call is tried once more, on at most three runs a day, and `up --fresh` makes a new call because it has new picks.
+- **Your Claude sign-in.** The call goes through the `claude` on your machine, so it uses your subscription. If `ANTHROPIC_API_KEY` is set, `claude` uses that. Curio never prints or stores a key.
+- **No tools for the model.** The call has no tools, no settings and no workspace files, and runs in an empty temporary folder. Its answer is checked, and a bad one falls back to the teaser. Text from feeds is treated as data everywhere.
+- **Careful fetching.** A named User-Agent, conditional requests, size limits, rests for busy hosts, and a guard that refuses private addresses unless you allow one by name.
+- **Private by default.** The page is plain files without tracking. Its one small script only shows a banner when the page is more than 26 hours old. Publish it with `tailscale serve` to your own devices. There is no public mode, because the page holds publishers' summaries and links.
+
+## Honest limits
+
+- Every change is tried on Linux, Mac and Windows machines at GitHub: a full build of the page and, on Windows, the installer and the daily task; on Linux, the timer. A person has walked through the setup only on a Mac with an Apple chip, not on Windows yet. Alpine needs `apk add libstdc++ libgcc`. The program is 60 to 115 MB.
+- The Windows program has no signature, so Smart App Control may refuse it.
+- You read on the publisher's site. Curio gives you the overview and the links, not the articles.
+- A podcast is summarised only when its feed links to a transcript, and a video only when YouTube has captions ([how Curio gets them](docs/listen.md#youtube-captions)). Otherwise you see the show notes, labelled so, unless you let a transcription service or your own machine listen: [docs/listen.md](docs/listen.md).
+- "Read" is only the browser's visited-link colour, per browser.
+- Write-ups need a signed-in `claude`. Without one you get teasers.
+- Not built: search, saving, taste ranking, accounts, notifications.
+- Not proven yet: the install line against a real release, the Claude skill on Windows, a morning run by the schedule, and the page on a phone. `curio doctor` helps you find what is missing.
+
+## Develop
+
+```sh
+bun install
+bun run check        # types and tests, no network, no model
+bun run dev -- doctor
+```
+
+Read [docs/design.md](docs/design.md) first. Changing what a rules line means needs a new keyword.
