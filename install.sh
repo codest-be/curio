@@ -100,5 +100,6 @@ fi
 if [ -t 1 ] && (: </dev/tty) 2>/dev/null; then
   "$target" setup </dev/tty
 else
-  echo "Next: ${target} setup"
+  echo "Next, for a person at a terminal:  ${target} setup"
+  echo "Next, for an agent:                ${target} init ~/my-reading"
 fi

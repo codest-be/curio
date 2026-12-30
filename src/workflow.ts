@@ -40,7 +40,7 @@ export async function workflow(from: string | undefined, now: Date): Promise<{ s
   if (!sources.length)
     return {
       state: "no sources",
-      text: `Workspace ${dir} has no feeds yet.\nNext:\n  curio find <a site address>   prints a line to paste into sources.txt\n  Add the lines the person picks to sources.txt, then run curio workflow again.`,
+      text: `Workspace ${dir} has no feeds yet.\nNext:\n  Ask the person what they like to follow, if they did not say. An OPML file has the feeds in xmlUrl.\n  curio find <a site address>   prints a line to paste into sources.txt\n  Add the lines the person picks to sources.txt, then run curio workflow again.`,
     };
   const dbFile = join(dir, ".curio", "db.sqlite");
   if (!existsSync(dbFile)) return notBuilt(dir);
