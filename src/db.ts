@@ -31,6 +31,9 @@ create table if not exists missed (
 create table if not exists saves (
   item_id text primary key references items(id), saved_at text not null
 );
+create table if not exists progress (
+  item_id text primary key references items(id), seconds integer not null, done integer not null, heard_at text not null
+);
 `;
 
 const backupDir = (workspace: string) => join(workspace, ".curio", "backup");

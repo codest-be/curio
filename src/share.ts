@@ -5,6 +5,7 @@ import { openDb } from "./db.ts";
 import { guardedFetch } from "./net.ts";
 import { run } from "./programs.ts";
 import { installedCurio, MINE, must, refuseForeign, unitArg, unitDir } from "./schedule.ts";
+import { heard, setHeard } from "./progress.ts";
 import { savedItems, setSaved } from "./saved.ts";
 import { UserError } from "./types.ts";
 
@@ -14,33 +15,36 @@ const TAILNET_PORT = 8443;
 
 export type ServeStatus = { TCP?: Record<string, unknown>; Web?: Record<string, { Handlers?: Record<string, { Proxy?: string }> }>; AllowFunnel?: Record<string, boolean> };
 
-/** The saved list. Only PUT and DELETE change it: a browser never sends those for another website without asking here first, and that is refused. */
-function answerSaved(workspace: string, method: string, id: string | undefined): Response {
+/** The saved list and how far each episode was heard. Only PUT and DELETE change them: a browser never sends those for another website without asking here first, and that is refused. */
+function answer(workspace: string, method: string, [, list, id, at]: RegExpExecArray): Response {
   const headers = { "cache-control": "no-store" };
-  if (!(id === undefined ? ["GET"] : ["PUT", "DELETE"]).includes(method)) return new Response(null, { status: 405 });
+  const allowed = id === undefined ? ["GET"] : list === "saved" ? ["PUT", "DELETE"] : ["PUT"];
+  if (!allowed.includes(method)) return new Response(null, { status: 405 });
   try {
     const db = openDb(workspace);
     try {
-      if (id === undefined) return Response.json(savedItems(db), { headers });
-      return new Response(null, { status: setSaved(db, id, method === "PUT", new Date()) ? 204 : 404, headers });
+      if (id === undefined) return Response.json(list === "saved" ? savedItems(db) : heard(db), { headers });
+      const known = list === "saved" ? setSaved(db, id, method === "PUT", new Date()) : setHeard(db, id, at === "done" ? at : Number(at), new Date());
+      return new Response(null, { status: known ? 204 : 404, headers });
     } finally {
       db.close();
     }
   } catch (e) {
-    console.error(`saved list: ${e instanceof Error ? e.message : String(e)}`);
+    console.error(`${list}: ${e instanceof Error ? e.message : String(e)}`);
     return new Response(null, { status: 500 }); // never 404: the page would take that for a server without a list
   }
 }
 
-/** The site folder and the saved list, on this machine only. The link is followed on every request, so a new page shows at once. */
+/** The site folder, the saved list and the places in episodes, on this machine only. The link is followed on every request, so a new page shows at once. */
 export function servePages(workspace: string, port: number) {
   const missing = () => new Response("There is nothing here.", { status: 404 });
   return Bun.serve({
     hostname: "127.0.0.1",
     port,
     fetch(req) {
-      const saved = /^\/api\/saved(?:\/([\w-]+))?$/.exec(new URL(req.url).pathname);
-      if (saved) return answerSaved(workspace, req.method, saved[1]);
+      const { pathname } = new URL(req.url);
+      const asked = /^\/api\/(saved)(?:\/([\w-]+))?$/.exec(pathname) ?? /^\/api\/(progress)(?:\/([\w-]+)\/(\d{1,6}|done))?$/.exec(pathname);
+      if (asked) return answer(workspace, req.method, asked);
       if (req.method !== "GET" && req.method !== "HEAD") return new Response(null, { status: 405 });
       try {
         const path = decodeURIComponent(new URL(req.url).pathname);

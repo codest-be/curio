@@ -10,6 +10,10 @@ declare module "*.woff2" {
   const path: string;
   export default path;
 }
+declare module "*/player.js" {
+  const text: string;
+  export default text;
+}
 declare module "*/saved.js" {
   const text: string;
   export default text;

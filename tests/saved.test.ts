@@ -40,7 +40,7 @@ function browser(answer?: (path: string, init: RequestInit) => Promise<Response>
     const { document, Event } = parseHTML(html);
     const settle = () => Bun.sleep(40);
     const fetcher = (path: string, init: RequestInit) => answer!(path.replace(/^(\.\.\/)?api\/saved/, ""), init);
-    new Function("document", "location", "localStorage", "fetch", "addEventListener", "alert", script)(document, { protocol: answer ? "http:" : "file:" }, localStorage, fetcher, () => {}, (m: string) => alerts.push(m));
+    new Function("document", "location", "localStorage", "fetch", "addEventListener", "alert", "Event", script)(document, { protocol: answer ? "http:" : "file:" }, localStorage, fetcher, () => {}, (m: string) => alerts.push(m), Event);
     await settle();
     const all = (selector: string): any[] => [...document.querySelectorAll(selector)];
     return {
@@ -67,6 +67,7 @@ test("what the phone saves, the laptop shows, and the laptop can take it off aga
   expect((await laptop.open(pages["2026-12-30/index.html"]!)).pressed()).toBe(3);
   const saved = await laptop.open(pages["saved/index.html"]!);
   for (const kind of ["article", "episode", "video"]) expect(saved.titles(kind)).toEqual([of(kind).title]);
+  expect(saved.all('[data-kind="article"] h3 a, [data-kind="episode"] h3 a').map((a) => a.getAttribute("href"))).toEqual([of("article").url, `../item/${of("episode").id}.html`]);
   expect(saved.document.getElementById("saved-where")!.textContent).toContain("all your devices");
   expect(saved.all('[data-at="day"]')[0].getAttribute("href")).toBe("../2026-12-30/index.html");
   await saved.click(saved.all('[data-kind="video"] button')[0]);

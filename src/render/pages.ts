@@ -1,6 +1,7 @@
 import { listTitle } from "../../look/titles";
 import { localDate } from "../edition";
 import { asSaved, type Saved } from "../saved";
+import { videoId } from "../transcript";
 import type { Day, Edition, Item, LastRun, Pick } from "../types";
 import { css } from "./assets";
 import { h, plain, raw, safeHref } from "./html";
@@ -67,6 +68,15 @@ const wordsOf = ({ item, writeUp }: Pick) => {
   return { label, short: item.teaser, points: [] as string[] };
 };
 
+const isSpoken = (item: Item) => item.kind !== "article" && /^[\w-]+$/.test(item.id); // the id becomes a file name
+
+/** An article is read on its own site, an episode or video opens here. */
+const placeOf = (item: Item, up: string) => {
+  if (isSpoken(item)) return { href: `${up}item/${item.id}.html`, out: "" };
+  const href = safeHref(item.url);
+  return href ? { href, out: OUT } : null;
+};
+
 const act = ({ item }: Pick) => (item.kind === "episode" ? "Listen" : item.kind === "video" ? "Watch" : "Read on site");
 
 const OUT = raw(`rel="noopener noreferrer"`);
@@ -76,7 +86,7 @@ const chevron = (go = false) => h`<svg class="curio-chev" viewBox="0 0 12 12" ar
 const meta = (pick: Shown & { why?: string }, date: string, why = false) => {
   const when = published(pick, date);
   const kind = kindLabel(pick);
-  return h`<p class="today-meta"><span>${pick.item.sourceName}</span>${kind ? h`<span class="curio-kind">${kind}</span>` : ""}${length(pick) ? h`<span class="today-when">${length(pick)}</span>` : ""}${when ? h`<span class="today-when">${when}</span>` : ""}</p>${why && pick.why ? h`<p class="today-why"><span>Why this? ${pick.why}</span></p>` : ""}`;
+  return h`<p class="today-meta"><span>${pick.item.sourceName}</span>${kind ? h`<span class="curio-kind">${kind}</span>` : ""}${length(pick) ? h`<span class="today-when">${length(pick)}</span>` : ""}${pick.item.kind === "episode" ? h`<span class="curio-heard" data-heard="${pick.item.id}" data-minutes="${pick.item.minutes}"></span>` : ""}${when ? h`<span class="today-when">${when}</span>` : ""}</p>${why && pick.why ? h`<p class="today-why"><span>Why this? ${pick.why}</span></p>` : ""}`;
 };
 
 const saveButton = (saved: Saved | null, label = "") =>
@@ -89,26 +99,26 @@ const save = ({ item }: Shown, date: string | null, label = "") => {
 
 const points = (list: string[], cls: string) => (list.length ? h`<ul class="${cls}">${list.map((p) => h`<li>${p}</li>`)}</ul>` : "");
 
-const lead = (pick: Pick, date: string) => {
+const lead = (pick: Pick, date: string, up: string) => {
   const { item } = pick;
-  const url = safeHref(item.url);
+  const to = placeOf(item, up);
   const words = wordsOf(pick);
   const plate = h`<span class="today-thumb">${raw(sourcePlate(item.sourceName))}</span>`;
   return h`<article class="today-lead"${item.title.length > 58 ? raw(" data-long") : ""} aria-labelledby="lead">
-  ${url ? h`<a class="today-lead-plate" tabindex="-1" aria-hidden="true" href="${url}" ${OUT}>${plate}</a>` : h`<span class="today-lead-plate" aria-hidden="true">${plate}</span>`}
+  ${to ? h`<a class="today-lead-plate" tabindex="-1" aria-hidden="true" href="${to.href}" ${to.out}>${plate}</a>` : h`<span class="today-lead-plate" aria-hidden="true">${plate}</span>`}
   <div class="today-lead-text">
-    <h2 class="today-lead-title" id="lead">${url ? h`<a href="${url}" ${OUT}>${listTitle(item.title)}</a>` : listTitle(item.title)}</h2>
+    <h2 class="today-lead-title" id="lead">${to ? h`<a href="${to.href}" ${to.out}>${listTitle(item.title)}</a>` : listTitle(item.title)}</h2>
     ${meta(pick, date, true)}
     <p class="today-short"><span class="cs-sr-only">${words.label} </span>${plain(words.short, 300)}</p>
     ${points(words.points, "curio-points")}
-    ${url ? h`<div class="today-signs"><a class="cs-button" data-variant="primary" href="${url}" ${OUT}>${act(pick)}${length(pick) ? h`<span class="today-length">${length(pick)}</span>` : ""}</a>${save(pick, date, "Save")}</div>` : ""}
+    ${to ? h`<div class="today-signs"><a class="cs-button" data-variant="primary" href="${to.href}" ${to.out}>${act(pick)}${length(pick) ? h`<span class="today-length">${length(pick)}</span>` : ""}</a>${save(pick, date, "Save")}</div>` : ""}
   </div>
 </article>`;
 };
 
-const row = (pick: Pick, date: string, take = "") => {
+const row = (pick: Pick, date: string, up: string, take = "") => {
   const { item } = pick;
-  const url = safeHref(item.url);
+  const to = placeOf(item, up);
   const words = wordsOf(pick);
   return h`<li class="today-item"><details class="curio-item">
   <summary class="today-row">
@@ -121,13 +131,13 @@ const row = (pick: Pick, date: string, take = "") => {
     <p class="curio-short">${plain(words.short, 500)}</p>
     ${points(words.points, "curio-points")}
     ${pick.why ? h`<p class="curio-why"><b>Why this?</b> ${pick.why}</p>` : ""}
-    ${url ? h`<p class="today-words"><a class="cs-button" data-variant="link" href="${url}" ${OUT}>${act(pick)}</a></p>` : ""}
+    ${to ? h`<p class="today-words"><a class="cs-button" data-variant="link" href="${to.href}" ${to.out}>${act(pick)}</a></p>` : ""}
   </div>
 </details></li>`;
 };
 
-const rows = (picks: Pick[], day: Day | null, date: string) => {
-  const list = (some: Pick[], takes = new Map<string, string>()) => h`<ol class="today-rows">${some.map((p) => row(p, date, takes.get(p.item.id)))}</ol>`;
+const rows = (picks: Pick[], day: Day | null, date: string, up: string) => {
+  const list = (some: Pick[], takes = new Map<string, string>()) => h`<ol class="today-rows">${some.map((p) => row(p, date, up, takes.get(p.item.id)))}</ol>`;
   if (!day?.groups.length) return picks.length ? list(picks) : "";
   const named = new Set(day.groups.flatMap((g) => g.takes.map((t) => t.id)));
   const rest = picks.filter((p) => !named.has(p.item.id));
@@ -191,6 +201,7 @@ ${trouble ? h`<aside class="curio-stale" role="status"><b>The last run failed</b
 ${body}
 </div></main>
 ${built && !trouble ? h`<script>${raw(STALE_SCRIPT)}</script>` : ""}
+<script src="${up}assets/player.js" data-progress="${up}api/progress"></script>
 <script src="${up}assets/saved.js" data-api="${up}api/saved"></script>
 </body>
 </html>
@@ -207,10 +218,10 @@ const editionBody = (e: Edition, today: boolean, earlier: Near, later: Near, up:
   const failed = e.failedSources.map((s) => `${s.name} (${s.reason})`).join(", ");
   return h`<header class="cs-page-head today-field"${quiet ? raw(" data-bare") : ""}>
   <div class="today-count"><div class="cs-masthead"><p class="cs-eyebrow">${dateWords(e.date)}${mixOf(picks) ? ` · ${mixOf(picks)}` : ""}</p><h1 class="cs-greeting">${quiet ? (today ? "Today" : "Quiet day") : (e.day?.headline ?? countTitle(picks, today))}</h1>${e.day ? h`<p class="curio-throughline">${e.day.throughline}</p>` : ""}</div></div>
-  ${first ? lead(first, e.date) : ""}
+  ${first ? lead(first, e.date, up) : ""}
 </header>
 <div class="today-list">
-  ${rows(rest, e.day, e.date)}
+  ${rows(rest, e.day, e.date, up)}
   <footer class="today-end">
     <h2 class="today-end-title">${quiet ? "Nothing new today." : "That’s your stack."}</h2>
     ${missed(e)}
@@ -244,6 +255,41 @@ const archiveBody = (editions: Edition[]) => {
 ${editions[0] ? buildLine(editions[0]) : ""}`;
 };
 
+/** What was said is stored as one line: a new paragraph after some 400 characters, at the end of a sentence when there is one. */
+export const paragraphs = (said: string): string[] => said.match(/\S.{0,399}$|\S.{399,899}?[.!?…]["'”’»)]*(?=\s|$)|\S.{0,899}(?=\s|$)|\S{900}/gsu) ?? [];
+
+const RATES = ["0.8", "1", "1.2", "1.5", "1.75", "2"];
+
+const playerOf = ({ item }: Pick) => {
+  const video = item.kind === "video" && safeHref(item.url) ? videoId(item.url) : null;
+  if (video) return h`<button type="button" class="curio-video" data-video="${video}" aria-label="Play ${listTitle(item.title)}">${raw(sourcePlate(item.sourceName))}<span class="cs-button" data-variant="primary">Play video</span></button>`;
+  const sound = safeHref(item.audioUrl ?? "").replace(/^http:/i, "https:"); // a page on https may not play http
+  if (item.kind !== "episode" || !sound) return "";
+  const skip = (seconds: number) => h`<button type="button" class="cs-button" data-skip="${seconds}" aria-label="${seconds < 0 ? "Back" : "Forward"} 15 seconds">${seconds < 0 ? "−" : "+"}15 s</button>`;
+  return h`<section class="curio-player" aria-label="Player">
+  <audio controls preload="none" src="${sound}" data-id="${item.id}" data-title="${listTitle(item.title)}" data-source="${item.sourceName}"></audio>
+  <div class="curio-player-row">${skip(-15)}${skip(15)}<label>Speed <select id="player-rate">${RATES.map((r) => h`<option value="${r}">${r}×</option>`)}</select></label></div>
+  <p class="curio-player-place" id="player-place" role="status"></p>
+</section>`;
+};
+
+const itemBody = (pick: Pick, date: string) => {
+  const { item } = pick;
+  const url = safeHref(item.url);
+  const words = wordsOf(pick);
+  const notes = item.transcript ? "" : item.text.trim() || item.teaser;
+  return h`<header class="cs-page-head today-field" data-bare><div class="today-count"><div class="cs-masthead curio-item-head"><h1 class="cs-greeting">${listTitle(item.title)}</h1>${meta(pick, date)}</div></div></header>
+<article class="curio-item-page">
+  ${playerOf(pick)}
+  <div class="today-signs">${save(pick, date, "Save")}${url ? h`<a class="cs-button" data-variant="link" href="${url}" ${OUT}>${videoId(url) ? "Open on YouTube" : "Open on the publisher’s site"}</a>` : ""}</div>
+  ${item.transcript && pick.writeUp ? h`<section><h2 class="curio-label">${words.label}</h2><p class="curio-short">${words.short}</p>${points(words.points, "curio-points")}</section>` : ""}
+  ${item.transcript
+    ? h`<section class="curio-said"><h2 class="today-part-title">What was said</h2><p class="curio-why">Often written down by a machine, so a name or number can be wrong.</p>${paragraphs(item.transcript).map((p) => h`<p>${p}</p>`)}</section>`
+    : h`<section class="curio-said"><h2 class="today-part-title">${words.label}</h2><p class="curio-why">There is no transcript of this one.</p>${paragraphs(plain(notes, 20_000)).map((p) => h`<p>${p}</p>`)}</section>`}
+  <p class="today-words"><a class="cs-button" data-variant="link" href="../${date}/index.html">Back to ${dateWords(date)}</a></p>
+</article>`;
+};
+
 const PARTS: [Item["kind"], string][] = [["article", "To read"], ["episode", "To listen"], ["video", "To watch"]];
 
 // Which items are saved is only known in the browser: look/saved.js fills this in.
@@ -253,7 +299,7 @@ const SAVED = h`<header class="cs-page-head today-field" data-bare><div class="t
   <footer class="today-end" id="saved-none" hidden><h2 class="today-end-title">Nothing saved yet.</h2><p class="today-end-next">Tap the bookmark next to an article, episode or video to keep it for later.</p></footer>
   <footer class="today-end" id="saved-failed" hidden><h2 class="today-end-title">Your list did not load.</h2><p class="today-end-next">Curio did not answer. Reload this page to try again.</p></footer>
 </div>
-<template id="saved-row"><li class="today-item curio-saved"><div class="curio-saved-text"><h3 class="today-row-title"><a data-at="title" ${OUT}></a></h3><p class="today-meta"><span data-at="source"></span><span data-at="length"></span><a data-at="day">Summary</a></p></div>${saveButton(null)}</li></template>`;
+<template id="saved-row"><li class="today-item curio-saved"><div class="curio-saved-text"><h3 class="today-row-title"><a data-at="title" ${OUT}></a></h3><p class="today-meta"><span data-at="source"></span><span data-at="length"></span><span class="curio-heard" data-at="heard"></span><a data-at="day">Summary</a></p></div>${saveButton(null)}</li></template>`;
 
 // Pure: editions in, files out. Keys are paths inside site/. An edition whose date is not YYYY-MM-DD is skipped, since the date becomes a folder name.
 export function renderPages(all: Edition[], trouble: LastRun | null = null): Record<string, string> {
@@ -272,5 +318,8 @@ export function renderPages(all: Edition[], trouble: LastRun | null = null): Rec
   editions.forEach((e, i) => {
     files[`${e.date}/index.html`] = shell({ title: `${dateWords(e.date)} · CurioStack`, depth: 1, current: "", body: editionBody(e, false, near(editions[i + 1]), near(editions[i - 1]), "../") });
   });
+  // ponytail: every run writes them all again, some 100 KB each; keep the old ones when a year of them gets slow
+  for (const e of [...editions].reverse())
+    for (const p of e.picks.filter((p) => isSpoken(p.item))) files[`item/${p.item.id}.html`] = shell({ title: `${listTitle(p.item.title)} · CurioStack`, depth: 1, current: "", body: itemBody(p, e.date) });
   return files;
 }

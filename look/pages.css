@@ -99,3 +99,25 @@ body.curio { min-height: 100dvh; overflow-x: clip; background: var(--sheet); col
   .today-lead .today-signs { grid-row: 5; padding-top: var(--s4); }
   .today-lead .today-why { grid-row: 6; margin-top: var(--s3); }
 }
+
+.curio-heard { color: var(--text); font-weight: 500; }
+.curio-heard:empty { display: none; }
+.today-field .curio-heard { color: var(--frame-ink); }
+.curio .curio-item-head .cs-greeting { font: 900 2.25rem / 1.06 var(--font-display); letter-spacing: -0.01em; word-spacing: 0.09em; overflow-wrap: anywhere; text-wrap: balance; }
+.curio-item-head .today-meta { margin-top: var(--s3); }
+.curio-item-page { display: grid; gap: var(--s5); max-width: 44rem; margin-top: var(--s5); }
+.curio-item-page > * { min-width: 0; }
+.curio-player { position: sticky; top: var(--bar-height); z-index: 1; padding: var(--s3) 0; background: var(--sheet); border-bottom: 1px solid var(--line); }
+.curio-player audio { display: block; width: 100%; }
+.curio-player-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s2); }
+.curio-player-row label { margin-left: auto; color: var(--text2); }
+.curio-player-row select { min-height: var(--touch-min); padding: 0 var(--s2); border: 1px solid var(--line); background: var(--sheet); color: var(--text); font: inherit; }
+.curio-player-place { margin-top: var(--s2); color: var(--text2); font-size: 0.9375rem; }
+.curio-player-place:empty { display: none; }
+.curio-video { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; padding: 0; border: 0; background: var(--fill); font: inherit; cursor: pointer; overflow: hidden; }
+.curio-video .cs-mark { width: 100%; height: 100%; }
+.curio-video .cs-button { position: absolute; top: 50%; left: 50%; translate: -50% -50%; }
+.curio-said p + p { margin-top: var(--s4); }
+.curio-said p:not(.curio-why) { font: 400 var(--t-18) / 1.6 var(--font-reading); overflow-wrap: anywhere; }
+@media (max-width: 47.5em) { .curio .curio-item-head .cs-greeting { font-size: 1.625rem; } }
+@media (max-height: 500px), (max-width: 16em) { .curio-player { position: static; } }

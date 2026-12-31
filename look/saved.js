@@ -49,9 +49,11 @@
         const li = row.content.cloneNode(true);
         const at = (name) => li.querySelector(`[data-at="${name}"]`);
         at("title").textContent = s.title;
-        at("title").href = s.url;
+        at("title").href = s.date && s.kind !== "article" ? `../item/${encodeURIComponent(s.id)}.html` : s.url;
         at("source").textContent = s.source;
         at("length").textContent = s.minutes ? `${s.minutes} min` : "";
+        at("heard").dataset.heard = s.id;
+        at("heard").dataset.minutes = s.minutes ?? "";
         if (s.date) at("day").href = `../${encodeURIComponent(s.date)}/index.html`;
         else at("day").remove();
         const button = li.querySelector("button");
@@ -62,6 +64,7 @@
       part.querySelector("ol").replaceChildren(...rows);
       part.hidden = !rows.length;
     }
+    document.dispatchEvent(new Event("curio-rows")); // player.js says how far each was heard
     document.getElementById("saved-none").hidden = shared === null || items.length > 0;
     document.getElementById("saved-failed").hidden = shared !== null;
     if (shared !== null) document.getElementById("saved-where").textContent = shared ? "For later, on all your devices" : "For later, in this browser";
