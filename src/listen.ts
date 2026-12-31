@@ -60,7 +60,7 @@ export function toHear(picks: Item[]): { now: Item[]; tooMuch: Item[] } {
 }
 
 async function runProgram(cmd: string[], patience: number): Promise<string> {
-  const proc = Bun.spawn(cmd, { stdin: "ignore", stdout: "pipe", stderr: "pipe", windowsHide: true });
+  const proc = Bun.spawn(cmd, { env: process.env, stdin: "ignore", stdout: "pipe", stderr: "pipe", windowsHide: true });
   let timer: Timer | undefined;
   const late = new Promise<never>((_, reject) => {
     timer = setTimeout(() => (proc.kill(), reject(new Useless(`${cmd[0]} took too long and was stopped`))), patience);

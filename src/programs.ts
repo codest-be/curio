@@ -14,7 +14,7 @@ export function claudeProgram(): string {
 
 export async function run(cmd: string[]): Promise<{ ok: boolean; out: string; err: string }> {
   try {
-    const p = Bun.spawn(cmd, { stdin: "ignore", stdout: "pipe", stderr: "pipe", windowsHide: true });
+    const p = Bun.spawn(cmd, { env: process.env, stdin: "ignore", stdout: "pipe", stderr: "pipe", windowsHide: true });
     const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
     return { ok: code === 0, out: out.trim(), err: err.trim() };
   } catch (e) {

@@ -58,7 +58,7 @@ async function checkClaude({ ask, say }: Talk) {
   let state = await claudeReady();
   if (!state.ok && claudeProgram() !== "claude") {
     if (/^(y|yes|)$/i.test(ask("Claude is not signed in. Sign in now? It opens your browser. [Y/n]"))) {
-      await Bun.spawn([claudeProgram(), "auth", "login"], { stdin: "inherit", stdout: "inherit", stderr: "inherit" }).exited;
+      await Bun.spawn([claudeProgram(), "auth", "login"], { env: process.env, stdin: "inherit", stdout: "inherit", stderr: "inherit" }).exited;
       state = await claudeReady();
     }
   }

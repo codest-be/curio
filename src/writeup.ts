@@ -176,7 +176,7 @@ export function validateDay(answer: unknown, ids: string[]): Day | null {
 }
 
 const spawnRunner: Runner = async (args, stdin, cwd, timeoutMs) => {
-  const proc = Bun.spawn([claudeProgram(), ...args], { windowsHide: true, cwd, stdin: new Blob([stdin]), stdout: "pipe", stderr: "pipe" });
+  const proc = Bun.spawn([claudeProgram(), ...args], { env: process.env, windowsHide: true, cwd, stdin: new Blob([stdin]), stdout: "pipe", stderr: "pipe" });
   let timedOut = false;
   const timer = setTimeout(() => { timedOut = true; proc.kill("SIGKILL"); }, timeoutMs);
   try {
@@ -238,7 +238,7 @@ export async function writeUp(items: Item[], picks: Pick[], run: Runner = spawnR
 
 export async function claudeReady(): Promise<{ ok: boolean; detail: string }> {
   try {
-    const proc = Bun.spawn([claudeProgram(), "auth", "status"], { windowsHide: true, stdout: "pipe", stderr: "ignore" });
+    const proc = Bun.spawn([claudeProgram(), "auth", "status"], { env: process.env, windowsHide: true, stdout: "pipe", stderr: "ignore" });
     const out = await new Response(proc.stdout).text();
     await proc.exited;
     if (process.env.ANTHROPIC_API_KEY) return { ok: true, detail: "ANTHROPIC_API_KEY set" };
