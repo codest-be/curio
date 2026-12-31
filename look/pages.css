@@ -23,7 +23,7 @@ body.curio { min-height: 100dvh; overflow-x: clip; background: var(--sheet); col
 .today-field .curio-kind { color: var(--frame-ink); }
 
 .today-item { list-style: none; }
-.today-row-title, .today-lead-title { overflow-wrap: anywhere; }
+.today-row-title, .today-lead-title { overflow-wrap: anywhere; unicode-bidi: plaintext; }
 .today-item + .today-item { border-top: 1px solid var(--line); }
 .today-item > a.today-row { color: inherit; text-decoration: none; }
 .curio-item > summary { list-style: none; cursor: pointer; }

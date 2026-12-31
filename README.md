@@ -90,6 +90,7 @@ CURIO_REPO="$PWD" CURIO_VERSION=local CURIO_DOWNLOAD_BASE="file://$PWD/dist" sh 
 | `open` | opens today's page |
 | `schedule on\|off` | makes the page every morning, or stops that |
 | `share on\|off` | shows the page to your own devices on Tailscale, or stops that (Linux) |
+| `serve <port>` | shows the page on this machine only, with your saved list and places |
 | `init <dir>` | makes a workspace: `sources.txt`, `rules.txt`, `CLAUDE.md` |
 | `find <url>` | finds the feeds of a site |
 | `up [--fresh]` | fetch, pick, write up, build. Safe to repeat; `--fresh` picks again |

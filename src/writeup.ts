@@ -135,7 +135,7 @@ export function buildInput(sent: { item: Item; body: string }[], picks: Pick[] =
   return `${INSTRUCTIONS}\n\n${blocks.join("\n\n")}\n`;
 }
 
-const bad = (s: string) => /<[\/!a-z][^>]*>|&[a-z#0-9]+;|https?:|www\.|\w\.\w[\w-]*\.[a-z]{2,}\b|\w\.(com|org|net|io|dev|co|me|app|ai|ly|be|nl|eu)\/\S/i.test(s);
+const bad = (s: string) => /<[\/!a-z][^>]*>|&[a-z#0-9]+;|https?:|www\.|\w\.\w[\w-]*\.[a-z]{2,}\b|\w\.(com|org|net|io|dev|co|me|app|ai|ly|be|nl|eu)\/\S|\b(ftp|mailto|javascript):|\w\[?\.\]?(com|org|net|io|xyz|ru|top)\b\/|\w\[\.\]\w/i.test(s);
 
 // Items whose entry fails any rule are dropped, so they fall back to their teaser.
 export function validate(answer: unknown, ids: Set<string>): WriteUp[] {
