@@ -187,3 +187,8 @@ body[data-player] { --player-height: 4.75rem; padding-bottom: var(--foot); }
 .curio-video .cs-button { position: absolute; bottom: var(--s4); left: var(--s4); }
 .curio-said p + p { margin-top: var(--s4); }
 .curio-said p:not(.curio-why) { font: 400 var(--t-18) / 1.6 var(--font-reading); overflow-wrap: anywhere; }
+
+/* The bar at the top and the player at the foot must not hide what has focus. */
+.cs-bar :focus-visible { outline-color: var(--frame-ink); outline-offset: -2px; }
+html:has(body[data-player]) { scroll-padding-bottom: 8rem; }
+@media (prefers-reduced-motion: reduce) { .curio-chev { transition: none; } }

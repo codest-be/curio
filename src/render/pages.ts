@@ -324,7 +324,7 @@ const SAVED = h`<header class="cs-page-head today-field" data-bare><div class="t
 <div class="today-list">
   ${PARTS.map(([kind, title]) => h`<section data-kind="${kind}" hidden><h2 class="today-part-title">${title}</h2><ol class="today-rows"></ol></section>`)}
   <footer class="today-end" id="saved-none" hidden><h2 class="today-end-title">Nothing saved yet.</h2><p class="today-end-next">Tap the bookmark next to an article, episode or video to keep it for later.</p></footer>
-  <footer class="today-end" id="saved-failed" hidden><h2 class="today-end-title">Your list did not load.</h2><p class="today-end-next">Curio did not answer. Reload this page to try again.</p></footer>
+  <footer class="today-end" id="saved-failed" role="alert" hidden><h2 class="today-end-title">Your list did not load.</h2><p class="today-end-next">Curio did not answer. Reload this page to try again.</p></footer>
 </div>
 <template id="saved-row"><li class="today-item curio-saved"><div class="curio-saved-text"><h3 class="today-row-title"><a data-at="title" ${OUT}></a></h3><p class="today-meta"><span data-at="source"></span><span data-at="length"></span><span class="curio-heard" data-at="heard"></span><a data-at="day">Summary</a></p></div>${saveButton(null)}</li></template>`;
 

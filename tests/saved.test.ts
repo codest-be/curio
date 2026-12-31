@@ -112,6 +112,13 @@ test("when Curio does not answer, nothing looks saved, nothing looks empty, and 
   await api(`/${of("article").id}`, { method: "DELETE" });
 });
 
+test("an answer that is not a list is said, not shown as an empty list", async () => {
+  const b = browser(async () => new Response(JSON.stringify({ a: 1 })));
+  const saved = await b.open(pages["saved/index.html"]!);
+  expect(saved.document.getElementById("saved-failed")!.hidden).toBe(false);
+  expect(saved.document.getElementById("saved-none")!.hidden).toBe(true);
+});
+
 test("the server takes only an id it knows, and saying a thing twice changes nothing", async () => {
   const id = of("article").id;
   for (const _ of [1, 2]) expect((await api(`/${id}`, { method: "PUT" })).status).toBe(204);

@@ -19,7 +19,9 @@
   const load = async () => {
     const answer = location.protocol === "file:" ? null : await ask("", "GET");
     if (answer && !answer.ok && answer.status !== 404) throw new Error(`status ${answer.status}`);
-    list = answer?.ok ? await answer.json() : inBrowser();
+    const got = answer?.ok ? await answer.json() : inBrowser();
+    if (!Array.isArray(got)) throw new Error("the list is not a list");
+    list = got;
     shared = !!answer?.ok;
   };
 
