@@ -311,6 +311,8 @@ export async function main(argv: string[]): Promise<number> {
       say(COMMAND_HELP[p.command] ?? HELP);
       return EXIT.ok;
     }
+    if (["up", "open", "reference", "version", "workflow", "doctor"].includes(p.command) && p.args.length)
+      throw new Usage(`${p.command} takes no argument, found ${clean(p.args[0]!)}`, `To use another folder: curio ${p.command} --dir <folder>. See: curio ${p.command} --help`);
     switch (p.command) {
       case "version":
         say(`curio ${pkg.version}`);

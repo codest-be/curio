@@ -135,3 +135,14 @@ test("a folder that does not exist is said so", async () => {
   const { findWorkspace } = await import("../src/workspace.ts");
   expect(() => findWorkspace("/nonexistent/curio-folder")).toThrow("does not exist");
 });
+
+test("a stray argument is wrong usage, not ignored", async () => {
+  const { main } = await import("../src/cli.ts");
+  const was = console.error;
+  console.error = () => {};
+  try {
+    expect(await main(["up", "stray"])).toBe(2);
+  } finally {
+    console.error = was;
+  }
+});
