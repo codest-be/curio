@@ -67,6 +67,7 @@ export function originalTrack(c: Captions | undefined): CaptionTrack | null {
 
 export function videoId(url: string): string | null {
   const u = new URL(url);
+  if (!/^(www\.|m\.)?(youtube\.com|youtu\.be)$/.test(u.hostname)) return null;
   const id = u.hostname.endsWith("youtu.be") ? u.pathname.slice(1) : u.searchParams.get("v") ?? u.pathname.match(/^\/(?:shorts|live|embed)\/([^/]+)/)?.[1];
   return id && /^[\w-]{11}$/.test(id) ? id : null;
 }

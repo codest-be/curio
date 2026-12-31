@@ -265,6 +265,14 @@ test("after the bar is closed, the lock screen shows and does nothing", async ()
   expect([p.navigator.mediaSession.metadata, p.handlers.play]).toEqual([null, null]);
 });
 
+test("a recording on a private address is not offered, so the reader's browser is not sent there", () => {
+  const e = exampleEdition("2026-12-29");
+  const pick = e.picks.find((p) => p.item.kind === "episode")!;
+  pick.item.audioUrl = "http://169.254.169.254/latest/x.mp3";
+  const html = Object.values(renderPages([e])).join("");
+  expect(html).not.toContain("169.254.169.254");
+});
+
 test("YouTube is asked for nothing until the tap", async () => {
   const html = pages[`item/${video.item.id}.html`]!;
   expect(html).not.toContain("<iframe");

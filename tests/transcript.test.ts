@@ -41,6 +41,8 @@ test("no captions in the original language gives none, not a dub", () => {
 test("a video's id is found in every kind of YouTube address, and nowhere else", () => {
   for (const u of ["https://www.youtube.com/watch?v=aircAruvnKk", "https://youtu.be/aircAruvnKk?t=3", "https://www.youtube.com/shorts/aircAruvnKk"]) expect(videoId(u)).toBe("aircAruvnKk");
   expect(videoId("https://www.youtube.com/@someone")).toBeNull();
+  expect(videoId("https://evil.example/watch?v=aircAruvnKk")).toBeNull(); // only YouTube's own addresses
+  expect(videoId("https://notyoutu.be/aircAruvnKk")).toBeNull();
 });
 
 test("a page that is no transcript is not taken for one", async () => {

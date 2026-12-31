@@ -1,5 +1,6 @@
 import { listTitle } from "../../look/titles";
 import { localDate } from "../edition";
+import { blockedHost } from "../net";
 import { asSaved, type Saved } from "../saved";
 import { videoId } from "../transcript";
 import type { Day, Edition, Item, LastRun, Pick } from "../types";
@@ -80,7 +81,7 @@ const placeOf = (item: Item, up: string) => {
 /** What the player needs of an episode; a page on https may not play http. */
 const soundOf = (item: Item) => {
   const sound = item.kind === "episode" ? safeHref(item.audioUrl ?? "").replace(/^http:/i, "https:") : "";
-  return sound ? JSON.stringify({ id: item.id, title: listTitle(item.title), source: item.sourceName, sound, minutes: item.minutes }) : null;
+  return sound && !blockedHost(new URL(sound).hostname) ? JSON.stringify({ id: item.id, title: listTitle(item.title), source: item.sourceName, sound, minutes: item.minutes }) : null;
 };
 
 /** On "Listen" the episode starts, and its page opens. */
