@@ -227,6 +227,7 @@ ${trouble ? h`<aside class="curio-stale" role="status"><b>The last run failed</b
 <main class="cs-page" id="page" tabindex="-1"><div class="home">
 ${body}
 </div></main>
+<button type="button" class="cs-totop" id="top" title="Back to the top" aria-label="Back to the top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14M12 20V9M6 15l6-6 6 6"/></svg></button>
 ${PLAYER}
 ${built && !trouble ? h`<script>${raw(STALE_SCRIPT)}</script>` : ""}
 <script src="${up}assets/player.js" data-progress="${up}api/progress"></script>
@@ -299,14 +300,19 @@ const itemBody = (pick: Pick, date: string) => {
   const url = safeHref(item.url);
   const words = wordsOf(pick);
   const notes = item.transcript ? "" : item.text.trim() || item.teaser;
-  return h`<header class="cs-page-head today-field" data-bare><div class="today-count"><div class="cs-masthead curio-item-head"><h1 class="cs-greeting">${listTitle(item.title)}</h1>${meta(pick, date)}</div></div></header>
+  const player = playerOf(pick);
+  const video = item.kind === "video";
+  return h`<header class="cs-page-head today-field curio-item-head" data-bare>
+  <span class="curio-item-mark" aria-hidden="true">${raw(sourceMark(item.sourceName))}</span>
+  <div><h1 class="cs-greeting">${listTitle(item.title)}</h1>${meta(pick, date)}
+  <div class="today-signs">${video ? "" : player}${save(pick, date, "Save")}${url ? h`<a class="cs-button" data-variant="link" href="${url}" ${OUT}>${videoId(url) ? "Open on YouTube" : "Open on the publisher’s site"}</a>` : ""}</div></div>
+</header>
 <article class="curio-item-page">
-  ${playerOf(pick)}
-  <div class="today-signs">${save(pick, date, "Save")}${url ? h`<a class="cs-button" data-variant="link" href="${url}" ${OUT}>${videoId(url) ? "Open on YouTube" : "Open on the publisher’s site"}</a>` : ""}</div>
-  ${item.transcript && pick.writeUp ? h`<section><h2 class="curio-label">${words.label}</h2><p class="curio-short">${words.short}</p>${points(words.points, "curio-points")}</section>` : ""}
+  ${video ? player : ""}
+  ${item.transcript && pick.writeUp ? h`<section class="curio-digest"><h2>${words.label}</h2><div><p class="curio-short">${words.short}</p>${points(words.points, "curio-points")}</div></section>` : ""}
   ${item.transcript
-    ? h`<section class="curio-said"><h2 class="today-part-title">What was said</h2><p class="curio-why">Often written down by a machine, so a name or number can be wrong.</p>${paragraphs(item.transcript).map((p) => h`<p>${p}</p>`)}</section>`
-    : h`<section class="curio-said"><h2 class="today-part-title">${words.label}</h2><p class="curio-why">There is no transcript of this one.</p>${paragraphs(plain(notes, 20_000)).map((p) => h`<p>${p}</p>`)}</section>`}
+    ? h`<section class="curio-said"><h2>What was said</h2><div><p class="curio-why">Often written down by a machine, so a name or number can be wrong.</p>${paragraphs(item.transcript).map((p) => h`<p>${p}</p>`)}</div></section>`
+    : h`<section class="curio-said"><h2>${words.label}</h2><div><p class="curio-why">There is no transcript of this one.</p>${paragraphs(plain(notes, 20_000)).map((p) => h`<p>${p}</p>`)}</div></section>`}
   <p class="today-words"><a class="cs-button" data-variant="link" href="../${date}/index.html">Back to ${dateWords(date)}</a></p>
 </article>`;
 };

@@ -58,7 +58,7 @@ function browser(answer?: (path: string, init: RequestInit) => Promise<Response>
       return page ? new Response(page) : new Response(null, { status: 404 });
     };
     class DOMParser { parseFromString = (html: string) => parseHTML(html).document; }
-    const world = { document, location, history, localStorage, fetch: fetcher, addEventListener: (type: string, f: (e: object) => void) => on.set(type, f), navigator: {}, setInterval: () => {}, scrollTo: () => {}, scrollY: 0, DOMParser, Event };
+    const world = { document, location, history, localStorage, fetch: fetcher, addEventListener: (type: string, f: (e: object) => void) => on.set(type, f), navigator: {}, setInterval: () => {}, scrollTo: () => {}, innerHeight: 800, matchMedia: () => ({ matches: false }), DOMParser, Event };
     new Function(...Object.keys(world), player)(...Object.values(world));
     const settle = () => Bun.sleep(40);
     const happens = async (type: string, state = {}) => { Object.assign(audio, state); audio.dispatchEvent(new Event(type)); await settle(); };
@@ -74,6 +74,8 @@ function browser(answer?: (path: string, init: RequestInit) => Promise<Response>
       document, audio, happens, click, left, location,
       play: async () => { await click(document.querySelector("button[data-play]")); await happens("loadedmetadata", { readyState: 1, duration: 46 * 60 }); },
       back: async () => { location.href = entries[--at]!.url; on.get("popstate")!({}); await settle(); },
+      /** Whether "Back to the top" is offered after scrolling to `y`. */
+      scroll: (y: number) => { Object.assign(document.documentElement, { scrollTop: y }); on.get("scroll")!({}); return document.getElementById("top")!.hasAttribute("data-shown"); },
       says: () => document.getElementById("player-place")!.textContent,
       heard: () => [...document.querySelectorAll("[data-heard]")].map((m) => m.textContent).filter(Boolean),
     };
@@ -233,6 +235,11 @@ test("a second episode starts at its own place, and the first one keeps its own"
   expect(kept).toEqual([`/${episode.item.id}/900`]);
   expect([p.audio.getAttribute("src"), p.audio.currentTime, p.audio.paused]).toEqual(["https://sound.example/b.mp3", 30, false]);
   expect(p.document.getElementById("player-title")!.textContent).toBe("B");
+});
+
+test("the way back to the top is offered on the way up, and not at the top", async () => {
+  const p = await browser(real).open("index.html");
+  expect([300, 2000, 1900, 2100, 1000, 200].map(p.scroll)).toEqual([false, false, true, false, true, false]);
 });
 
 test("YouTube is asked for nothing until the tap", async () => {

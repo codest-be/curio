@@ -230,6 +230,19 @@
     video = { frame, button };
   };
 
+  // Offered on the way up, so it is not in the way while reading.
+  const down = () => document.documentElement.scrollTop;
+  let before = 0;
+  addEventListener("scroll", () => {
+    if (Math.abs(down() - before) < 4) return;
+    $("top").toggleAttribute("data-shown", down() < before && down() > innerHeight / 2);
+    before = down();
+  }, { passive: true });
+  $("top").addEventListener("click", () => {
+    scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    $("page").focus({ preventScroll: true });
+  });
+
   // From page to page: fetch the next one and put it above the bar. Anything unusual is left to the browser.
   const PARTS = ["header.cs-bar", "aside.curio-stale", "main"];
   const seen = new Map(); // the pages of this visit as they were left, so Back finds the same rows open
@@ -250,7 +263,7 @@
   const swap = (page) => {
     video?.frame.replaceWith(video.button);
     video = null;
-    seen.set(here, { parts: PARTS.map((part) => document.querySelector(part)), title: document.title, built: document.body.dataset.built, top: scrollY });
+    seen.set(here, { parts: PARTS.map((part) => document.querySelector(part)), title: document.title, built: document.body.dataset.built, top: down() });
     return () => {
       PARTS.forEach((part, i) => document.querySelector(part).replaceWith(page.parts[i]));
       document.title = page.title;
