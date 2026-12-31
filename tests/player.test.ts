@@ -47,6 +47,8 @@ function browser(answer?: (path: string, init: RequestInit) => Promise<Response>
       replaceState: (state: unknown) => void (entries[at]!.state = state),
       pushState: (state: unknown, _: string, url: string) => { entries.splice(++at, Infinity, { url, state }); location.href = url; },
     };
+    const handlers: Record<string, unknown> = {};
+    const navigator = { mediaSession: { metadata: null as unknown, setActionHandler: (name: string, f: unknown) => void (handlers[name] = f) } };
     const on = new Map<string, (e: object) => void>();
     const audio = document.querySelector("#player audio") as any;
     Object.assign(audio, { currentTime: 0, readyState: 0, duration: NaN, paused: true, ended: false, load: () => {} });
@@ -58,7 +60,7 @@ function browser(answer?: (path: string, init: RequestInit) => Promise<Response>
       return page ? new Response(page) : new Response(null, { status: 404 });
     };
     class DOMParser { parseFromString = (html: string) => parseHTML(html).document; }
-    const world = { document, location, history, localStorage, fetch: fetcher, addEventListener: (type: string, f: (e: object) => void) => on.set(type, f), navigator: {}, setInterval: () => {}, scrollTo: () => {}, innerHeight: 800, matchMedia: () => ({ matches: false }), DOMParser, Event };
+    const world = { document, location, history, localStorage, fetch: fetcher, addEventListener: (type: string, f: (e: object) => void) => on.set(type, f), navigator, MediaMetadata: class { constructor(o: object) { Object.assign(this, o); } }, setInterval: () => {}, scrollTo: ({ top }: { top: number }) => void Object.assign(document.documentElement, { scrollTop: top }), innerHeight: 800, matchMedia: () => ({ matches: false }), DOMParser, Event };
     new Function(...Object.keys(world), player)(...Object.values(world));
     const settle = () => Bun.sleep(40);
     const happens = async (type: string, state = {}) => { Object.assign(audio, state); audio.dispatchEvent(new Event(type)); await settle(); };
@@ -71,7 +73,7 @@ function browser(answer?: (path: string, init: RequestInit) => Promise<Response>
     };
     await settle();
     return {
-      document, audio, happens, click, left, location,
+      document, audio, happens, click, left, location, navigator, handlers, entries: () => entries.length,
       play: async () => { await click(document.querySelector("button[data-play]")); await happens("loadedmetadata", { readyState: 1, duration: 46 * 60 }); },
       back: async () => { location.href = entries[--at]!.url; on.get("popstate")!({}); await settle(); },
       /** Whether "Back to the top" is offered after scrolling to `y`. */
@@ -240,6 +242,27 @@ test("a second episode starts at its own place, and the first one keeps its own"
 test("the way back to the top is offered on the way up, and not at the top", async () => {
   const p = await browser(real).open("index.html");
   expect([300, 2000, 1900, 2100, 1000, 200].map(p.scroll)).toEqual([false, false, true, false, true, false]);
+});
+
+test("coming back to a page does not offer the way back to the top, and a link to the page you are on adds no place to go back to", async () => {
+  const p = await browser(real).open("index.html");
+  p.scroll(1000);
+  await p.click(p.document.querySelector("nav a[href$='saved/index.html']"));
+  p.scroll(1400);
+  await p.back();
+  expect(p.scroll(p.document.documentElement.scrollTop)).toBe(false); // the browser says it scrolled, to where it was left
+  expect(p.document.documentElement.scrollTop).toBe(1000);
+  const before = p.entries();
+  await p.click(p.document.querySelector("nav a[href='index.html']"));
+  expect(p.entries()).toBe(before);
+});
+
+test("after the bar is closed, the lock screen shows and does nothing", async () => {
+  const p = await browser(real).open(path);
+  await p.play();
+  expect(p.navigator.mediaSession.metadata).not.toBeNull();
+  await p.click(p.document.getElementById("player-close"));
+  expect([p.navigator.mediaSession.metadata, p.handlers.play]).toEqual([null, null]);
 });
 
 test("YouTube is asked for nothing until the tap", async () => {

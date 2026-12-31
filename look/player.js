@@ -133,6 +133,10 @@
     document.body.toggleAttribute("data-player", false);
     store(LAST, null);
     paint();
+    if ("mediaSession" in navigator) {
+      navigator.mediaSession.metadata = null;
+      for (const name of ["play", "pause", "seekbackward", "seekforward", "seekto"]) navigator.mediaSession.setActionHandler(name, null);
+    }
   }
   const toggle = (episode) => {
     if (now?.id === episode.id && !audio.paused) return audio.pause();
@@ -272,6 +276,8 @@
       if (page.check) document.body.append(Object.assign(document.createElement("script"), { textContent: page.check })); // it says when the page is out of date
       path = location.pathname;
       scrollTo({ top: page.top, behavior: "instant" });
+      before = down(); // a place that is restored is not a scroll up
+      $("top").removeAttribute("data-shown");
       if (!document.activeElement || document.activeElement === document.body) $("page").focus({ preventScroll: true });
       paint();
       document.dispatchEvent(new Event("curio-page")); // saved.js fills in what is saved
@@ -303,6 +309,7 @@
     e.preventDefault();
     const episode = link.dataset.listen && JSON.parse(link.dataset.listen);
     if (episode && (now?.id !== episode.id || audio.paused)) toggle(episode);
+    if (url.href === location.href) return episode ? undefined : scrollTo({ top: 0, behavior: "instant" }); // the browser would not add a place to go back to
     open(url.href);
   });
   addEventListener("popstate", async () => {
