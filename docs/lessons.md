@@ -26,6 +26,8 @@ Send a User-Agent that names you and the repository, and do not pretend to be a 
 
 When a host answers 429 or 503, it is busy with you, not gone. Rest that host for 30 minutes or for what Retry-After asks, whichever is longer, and do not count it as a failed source. CurioStack once showed healthy video feeds as having trouble because one host answered 503 every morning.
 
+That host is YouTube. Its feed service answers 503 to everyone, for any channel, for hours on many mornings, while the rest of YouTube works. A page made at 06:30 needs another way to a channel's newest videos.
+
 ## Guard the address you fetch
 
 A feed item can point at `127.0.0.1`, a private network address or your tailnet. Resolve the host and refuse loopback, private, link-local and tailnet ranges. Check again on every redirect, and connect to the address you checked, not to a second lookup. If someone really wants a private feed, they opt in by name in `sources.txt`.

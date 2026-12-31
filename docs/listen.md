@@ -79,7 +79,9 @@ Measured on an i5-9500 without a graphics card, four cores, two minutes of Dutch
 
 ## YouTube captions
 
-A video gets its summary from YouTube's captions. YouTube has no open way to read those of someone else's video, so Curio asks as YouTube's Android app does. That may go against YouTube's terms, and it can stop working any day. If you would rather not, put this line in `~/.config/curio/env`; videos then show their own description, without a summary:
+A video gets its summary from YouTube's captions. YouTube has no open way to read those of someone else's video, so Curio asks as YouTube's Android app does. That may go against YouTube's terms, and it can stop working any day. When YouTube's feeds are down, which is common in the morning, Curio asks for a channel's newest videos in a similar way, as the website does.
+
+If you would rather have neither, put this line in `~/.config/curio/env`. Videos then show their own description, without a summary, and are missing on a morning when the feeds are down:
 
 ```
 CURIO_YOUTUBE_CAPTIONS=off

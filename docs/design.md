@@ -3,7 +3,7 @@
 One command and one Claude skill. Each morning the command fetches your feeds, applies fixed plain-text rules, and builds a static page: at most 12 picks, each with a short write-up and a link to the original. Claude edits your rules, the command applies them, and the only model call is the write-up of the day's picks.
 
 ## A day
-1. **Fetch.** Conditional requests with a User-Agent that names Curio, at most 16 MB a feed. A host that answers 429 or 503 rests for 30 minutes, or longer if it asks, and the page names its feeds as not read.
+1. **Fetch.** Conditional requests with a User-Agent that names Curio, at most 16 MB a feed. A host that answers 429 or 503 rests for 30 minutes, or longer if it asks, and the page names its feeds as not read. When YouTube's feeds are down, the channel's newest videos are read another way ([listen.md](listen.md#youtube-captions)).
 2. **Dedupe.** An item's id is a hash of its canonical address: https, no `www`, no tracking parameters. The same title within 48 hours counts once.
 3. **Rank.** The formula, the per-source limit and the number of picks are in [rules.md](rules.md). `src/rank.ts` holds them, and the golden test asserts exact ids.
 4. **Freeze.** The first `up` of a day stores the picks. A later run only retries missing write-ups, at most three runs a day. `up --fresh` is the only way to pick again.

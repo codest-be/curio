@@ -4,7 +4,9 @@ import { parseHTML } from "linkedom";
 import { itemId } from "./canonical.ts";
 import { clip, decodeFeed, htmlToText, oneLine, parseFeed, type FeedEntry, readingMinutes } from "./feed.ts";
 import { blockedHost, guardedFetch, NetError } from "./net.ts";
+import { captionsOn } from "./transcript.ts";
 import type { FetchReport, Item, Source } from "./types.ts";
+import { channelOf, newVideos } from "./youtube.ts";
 
 const CONCURRENCY = 4;
 const NEWEST = 10;
@@ -49,7 +51,7 @@ function chooseEntries(entries: FeedEntry[], lastOkAt: string | null, now: Date)
   return dated.filter((e, i) => i < NEWEST || (lastOkAt !== null && e.publishedAt !== null && e.publishedAt > lastOkAt)).slice(0, PER_SOURCE);
 }
 
-export async function fetchAll(db: Database, sources: Source[], now: Date): Promise<FetchReport> {
+export async function fetchAll(db: Database, sources: Source[], now: Date, get = guardedFetch): Promise<FetchReport> {
   const report: FetchReport = { fetched: 0, unchanged: 0, newItems: 0, failed: [], skipped: [] };
   const nowIso = now.toISOString();
   const recent = new Set(
@@ -84,14 +86,16 @@ export async function fetchAll(db: Database, sources: Source[], now: Date): Prom
     if (row.last_modified) headers["if-modified-since"] = row.last_modified;
     let res;
     try {
-      res = await guardedFetch(source.url, { headers, allowPrivate: source.allowPrivate, maxBytes: MAX_FEED });
+      res = await get(source.url, { headers, allowPrivate: source.allowPrivate, maxBytes: MAX_FEED });
     } catch (e) {
       const why = e instanceof Error ? e.message : String(e);
       if (e instanceof NetError && e.kind === "blocked") report.skipped.push({ url: source.url, reason: why });
       else fail(why);
       return;
     }
-    if (res.status === 429 || res.status === 503) {
+    const channel = [200, 304, 429].includes(res.status) || !captionsOn() ? null : channelOf(source.url);
+    let feed = channel ? await newVideos(channel, row.last_ok_at, get).catch(() => null) : null;
+    if (!feed && (res.status === 429 || res.status === 503)) {
       const ms = Math.min(MAX_REST_MS, Math.max(MIN_REST_MS, retryAfterMs(res.headers.get("retry-after"), now)));
       const end = now.getTime() + ms;
       rest.set(host, end);
@@ -104,10 +108,9 @@ export async function fetchAll(db: Database, sources: Source[], now: Date): Prom
       db.run("update sources set last_ok_at = ?, last_error = null where url = ?", [nowIso, source.url]);
       return;
     }
-    if (res.status !== 200) return fail(`HTTP ${res.status}`);
-    let feed;
+    if (!feed && res.status !== 200) return fail(`HTTP ${res.status}`);
     try {
-      feed = parseFeed(decodeFeed(res.body, res.headers.get("content-type")), res.url);
+      feed ??= parseFeed(decodeFeed(res.body, res.headers.get("content-type")), res.url);
     } catch (e) {
       db.run("update sources set etag = null, last_modified = null where url = ?", [source.url]);
       return fail(e instanceof Error ? e.message : String(e));

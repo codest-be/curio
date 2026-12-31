@@ -13,7 +13,7 @@ export type FeedEntry = {
   publishedAt: string | null;
 };
 
-const MAX_TEXT = 20_000;
+export const MAX_TEXT = 20_000;
 const MAX_MARKUP = 200_000;
 const MAX_TAGS = 1_000_000; // each one costs about 400 bytes of memory
 const MAX_ENTRIES = 200; // the newest ones; chooseEntries keeps at most 50
