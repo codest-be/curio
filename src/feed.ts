@@ -237,6 +237,7 @@ export function parseFeed(xml: string, feedUrl: string): { name: string; items: 
   if (!channel || typeof channel !== "object") {
     throw new UserError(`${feedUrl} is not a feed: no RSS, Atom or RDF root found`, "Open the address in a browser; if it shows a page, run `curio find <site>` to look for its feed.");
   }
+  if (!/<\/(rss|feed|rdf:rdf)\s*>/i.test(xml)) throw new UserError(`${feedUrl} ends before the feed does: it was cut off`, "Try again later; if it keeps happening, the feed is broken on their side.");
   let raw = arr(channel.item ?? channel.entry);
   if (raw.length > MAX_ENTRIES) {
     const dated = raw.map((n) => ({ n, date: (n && typeof n === "object" && dateOf(n)) || "" }));

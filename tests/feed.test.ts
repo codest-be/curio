@@ -107,3 +107,7 @@ test("a YouTube Short is not an item", () => {
   const xml = `<feed xmlns="http://www.w3.org/2005/Atom"><title>C</title>${entry("shorts/abcdefghijk")}${entry("watch?v=abcdefghijk")}</feed>`;
   expect(parseFeed(xml, "https://www.youtube.com/feeds/videos.xml").items.map((i) => i.title)).toEqual(["watch?v=abcdefghijk"]);
 });
+
+test("a feed that is cut off is a failure, not an empty feed", () => {
+  expect(() => parseFeed("<rss><channel><title>x</title><item><title>oops", "http://x/f")).toThrow("cut off");
+});
