@@ -60,6 +60,7 @@ body.curio { min-height: 100dvh; overflow-x: clip; background: var(--sheet); col
 
 .curio-more { max-width: calc(2.5rem + 1.125rem + 40rem); padding: 0 0 1.5rem calc(2.5rem + 1.125rem); }
 .curio-label { margin-bottom: var(--s1); color: var(--text2); font: 600 var(--t-13) / 1.2 var(--font-ui); letter-spacing: 0.06em; text-transform: uppercase; }
+.curio-short, .curio-why, .curio-points li { overflow-wrap: anywhere; }
 .curio-short { font: 400 var(--t-18) / 1.55 var(--font-reading); text-wrap: pretty; }
 .curio-points { display: grid; gap: var(--s2); margin-top: var(--s4); padding: 0; list-style: none; font: 400 var(--t-16) / 1.5 var(--font-reading); text-wrap: pretty; }
 .curio-points li { position: relative; padding-left: 1.125rem; }
@@ -89,7 +90,7 @@ body.curio { min-height: 100dvh; overflow-x: clip; background: var(--sheet); col
 @media (max-width: 47.5em) {
   .today-row .today-meta { flex-wrap: wrap; }
   .today-row .today-meta > * { flex: 0 1 auto; white-space: nowrap; }
-  .today-row .today-meta > :first-child { white-space: normal; }
+  .today-row .today-meta > :first-child, .today-row .today-meta > .curio-lead { white-space: normal; overflow-wrap: anywhere; }
   .curio .today-field:has(.curio-throughline) .cs-greeting { font-size: 1.625rem; }
   .curio-throughline { font-size: 1.0625rem; }
   .curio-take { grid-column: 2 / -1; grid-row: 3; padding: 0.25rem 0 0.375rem; }
@@ -124,7 +125,7 @@ body.curio { min-height: 100dvh; overflow-x: clip; background: var(--sheet); col
 .curio-when-playing, [data-playing] > .curio-play-mark > .curio-when-paused { display: none; }
 [data-playing] > .curio-play-mark > .curio-when-playing { display: revert; }
 .curio-play > :not([data-playing]) > span:last-child, .curio-play > [data-playing] > svg + span { display: none; }
-.curio-play .cs-button { min-width: 9.5rem; min-height: var(--h-hit); }
+.curio-play .cs-button { min-width: min(9.5rem, 100%); min-height: var(--h-hit); }
 
 body { --foot: calc(var(--player-height) + env(safe-area-inset-bottom)); }
 body[data-player] { --player-height: 4.75rem; padding-bottom: var(--foot); }
