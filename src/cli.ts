@@ -219,7 +219,7 @@ async function buildDay(p: Parsed, ws: string) {
     say(`Fetched ${report.fetched + report.unchanged} feeds (${report.unchanged} unchanged): ${report.newItems} new items.`);
     for (const f of report.failed) say(`  failed: ${clean(f.name)} (${clean(bare(f.url), 120)}): ${clean(f.reason, 120)}`);
     for (const s of report.skipped) say(`  skipped: ${clean(bare(s.url), 120)}: ${clean(s.reason, 120)}`);
-  } else say("Today was already picked; only missing write-ups were retried.");
+  } else say("Today was already picked, so nothing new was picked. Missing write-ups are retried on at most three runs a day. To pick again: curio up --fresh");
   say(`${date}: ${edition?.picks.length ?? 0} picks, ${edition?.leftOut ?? 0} left out. Write-ups: ${edition?.writeUps}${edition?.writeUpNote ? ` (${clean(edition.writeUpNote, 120)})` : ""}.`);
   say(`Built ${site.files} files in ${join(ws, "site")}`);
 }
