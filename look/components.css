@@ -120,7 +120,7 @@
 .cs-button[data-variant="tonal"][data-icon-only] { box-shadow: none; color: var(--sign); }
 .cs-button[data-variant="tonal"][data-icon-only][data-pressed] { color: var(--text); }
 @media (hover: hover) {
-.cs-button[data-variant="tonal"]:hover, .cs-button[data-icon-only]:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+.cs-button[data-variant="tonal"]:hover, .cs-button[data-icon-only]:not(:where([data-variant="primary"])):hover { background: color-mix(in srgb, currentColor 10%, transparent); }
 .cs-button[data-variant="tonal"][data-icon-only]:hover { color: var(--text); }
 }
 .cs-bar .cs-button, .cs-bar .cs-button[data-variant][data-icon-only] { background: none; color: var(--frame-ink2); box-shadow: none; }
