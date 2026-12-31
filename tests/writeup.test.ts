@@ -124,7 +124,7 @@ test("a company or product name with a dot is not an address", () => {
   for (const link of ["Go to bit.ly/x now", "See www.evil.dev", "See evil.example.com", "https://a.b"]) expect([link, said(link)]).toEqual([link, 0]);
 });
 
-const pick = (i: Item, position: number, inShort = ""): Pick => ({ item: i, position, why: "", writeUp: inShort ? { itemId: i.id, inShort, takeaways: [] } : null });
+const pick = (i: Item, position: number, inShort = ""): Pick => ({ item: i, position, why: "", writeUp: inShort ? { itemId: i.id, inShort, takeaways: ["It names 42."] } : null });
 const day = { headline: "A headline", throughline: "What ties it together.", groups: [{ label: "A theme", takes: [{ id: "b", take: "Why b." }] }] };
 
 test("the summary of the day is made over every pick: the ones not sent whole go along in a few lines", async () => {
@@ -135,9 +135,9 @@ test("the summary of the day is made over every pick: the ones not sent whole go
   const input = calls[0]!.stdin;
   expect(input.match(/<item id=/g)).toHaveLength(1);
   expect(input.match(/<\/pick>/g)).toHaveLength(2);
-  expect(input).toContain("About: Said earlier.");
+  expect(input).toContain("About: Said earlier. It names 42.");
   expect(input).toContain("About: Notes n n");
-  expect(input.length - input.indexOf('<pick id="ep">')).toBeLessThan(620);
+  expect(input.length - input.indexOf('<pick id="ep">')).toBeLessThan(1120);
 });
 
 test("an unusable summary of the day never costs the write-ups", async () => {
