@@ -35,7 +35,7 @@ export async function workflow(from: string | undefined, now: Date): Promise<{ s
     if (!(e instanceof UserError)) throw e;
     return {
       state: "no workspace",
-      text: `No workspace here.\nNext:\n  curio setup              for a person at a terminal: asks what they like and does the rest\n  curio init my-reading    for an agent; then cd my-reading && curio workflow\n(Or pass --dir <folder> to any command.)`,
+      text: `${from && !existsSync(from) ? e.message : "No workspace here."}\nNext:\n  curio setup              for a person at a terminal: asks what they like and does the rest\n  curio init my-reading    for an agent; then cd my-reading && curio workflow\n(Or pass --dir <folder> to any command.)`,
     };
   }
   let sources;

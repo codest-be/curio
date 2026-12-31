@@ -213,7 +213,7 @@ async function follow(url: string, opts: NetOptions, signal: AbortSignal): Promi
     // a person's "allow host:" opens that host and port only, not wherever it redirects to
     const allow = !!opts.allowPrivate && current.host === origin;
     const port = current.port || (current.protocol === "https:" ? "443" : "80");
-    if (!allow && port !== "80" && port !== "443") throw new NetError(`port ${port} is not allowed`, "blocked");
+    if (!allow && port !== "80" && port !== "443") throw new NetError(`port ${port} is not allowed on a public address; if this feed is on your own machine or network, add "allow host: ${current.hostname}" to sources.txt`, "blocked");
     const res = await withHost(current.host, async () => {
       const addrs = await resolveChecked(current.hostname, allow);
       for (const [i, ip] of addrs.entries()) {

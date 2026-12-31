@@ -5,6 +5,7 @@ import { UserError, type Rules, type Source } from "./types.ts";
 
 export function findWorkspace(from: string = process.cwd()): string {
   let dir = resolve(from);
+  if (!existsSync(dir)) throw new UserError(`The folder ${dir} does not exist.`, `Check the path, or make it with: curio init ${from}`);
   for (;;) {
     if (existsSync(join(dir, "sources.txt")) && existsSync(join(dir, "rules.txt"))) return dir;
     const parent = dirname(dir);

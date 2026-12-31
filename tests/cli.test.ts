@@ -130,3 +130,8 @@ test("an address with a token in it is shown without the token", async () => {
   expect(bare("http://user:pw@host.test:8080/private.xml?token=SECRET#x")).toBe("http://host.test:8080/private.xml?…");
   expect(bare("https://example.com/feed.xml")).toBe("https://example.com/feed.xml");
 });
+
+test("a folder that does not exist is said so", async () => {
+  const { findWorkspace } = await import("../src/workspace.ts");
+  expect(() => findWorkspace("/nonexistent/curio-folder")).toThrow("does not exist");
+});
