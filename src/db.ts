@@ -54,10 +54,17 @@ export function backUp(db: Database, workspace: string, now: Date): void {
   renameSync(half, join(backupDir(workspace), `${day}.sqlite`));
 }
 
+/** The database is missing or empty, and a backup of it exists. */
+export function lostDatabase(workspace: string): { file: string; saved: string } | null {
+  const file = join(workspace, ".curio", "db.sqlite");
+  const saved = existsSync(file) && statSync(file).size > 0 ? null : newestBackup(workspace);
+  return saved ? { file, saved } : null;
+}
+
 export function openDb(workspace: string): Database {
   mkdirSync(join(workspace, ".curio"), { recursive: true });
   const file = join(workspace, ".curio", "db.sqlite");
-  const saved = existsSync(file) ? null : newestBackup(workspace);
+  const saved = lostDatabase(workspace)?.saved;
   if (saved) throw new UserError(`${file} is gone, and with it your earlier pages`, `Put the last backup back: copy ${saved} to ${file}\nOr start over without it: remove the folder ${backupDir(workspace)}`);
   const db = new Database(file);
   db.run("pragma busy_timeout = 5000"); // the morning run and a tap on the page can write at the same moment

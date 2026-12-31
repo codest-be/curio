@@ -2,6 +2,7 @@ import { Database } from "bun:sqlite";
 import { existsSync, statfsSync } from "node:fs";
 import { userInfo } from "node:os";
 import { join } from "node:path";
+import { lostDatabase } from "./db.ts";
 import { lastRun } from "./last-run.ts";
 import { claudeProgram, run } from "./programs.ts";
 import { isScheduled } from "./schedule.ts";
@@ -40,7 +41,9 @@ export async function doctor(from: string | undefined, now: Date): Promise<Check
       add("sources.txt", "fail", e instanceof Error ? e.message : String(e));
     }
     const file = join(dir, ".curio", "db.sqlite");
-    if (!existsSync(file)) add("database", "warn", "none yet: run curio up");
+    const lost = lostDatabase(dir);
+    if (lost) add("database", "fail", `${lost.file} is gone, and a backup exists: copy ${lost.saved} to ${lost.file}`);
+    else if (!existsSync(file)) add("database", "warn", "none yet: run curio up");
     else try {
       const db = new Database(file, { readonly: true });
       const last = db.query("select built_at from editions order by date desc limit 1").get() as { built_at: string } | null;

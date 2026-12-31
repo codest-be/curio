@@ -146,3 +146,23 @@ test("a stray argument is wrong usage, not ignored", async () => {
     console.error = was;
   }
 });
+
+test("doctor and workflow, like up, know when the database is gone or empty and a backup exists", async () => {
+  const { backUp, lostDatabase, openDb } = await import("../src/db.ts");
+  const { rmSync, writeFileSync } = await import("node:fs");
+  const dir = mkdtempSync(join(tmpdir(), "curio-lost-"));
+  const db = openDb(dir);
+  expect(lostDatabase(dir)).toBeNull();
+  backUp(db, dir, new Date());
+  db.close();
+  const file = join(dir, ".curio", "db.sqlite");
+  writeFileSync(file, "");
+  expect(lostDatabase(dir)?.file).toBe(file);
+  rmSync(file);
+  expect(lostDatabase(dir)?.saved).toContain("backup");
+  const { workflow } = await import("../src/workflow.ts");
+  writeFileSync(join(dir, "sources.txt"), "https://example.com/feed.xml\n");
+  writeFileSync(join(dir, "rules.txt"), "cap: 10\n");
+  expect((await workflow(dir, new Date())).text).toContain("backup");
+  rmSync(dir, { recursive: true });
+});

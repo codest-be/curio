@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Database } from "bun:sqlite";
+import { lostDatabase } from "./db.ts";
 import { UserError } from "./types.ts";
 
 /** An address as it is shown: without a password or a token that a private feed carries in it. */
@@ -53,10 +54,13 @@ export async function workflow(from: string | undefined, now: Date): Promise<{ s
       text: `Workspace ${dir} has no feeds yet.\nNext:\n  Ask the person what they like to follow, if they did not say. An OPML file has the feeds in xmlUrl.\n  curio find <a site address>   prints a line to paste into sources.txt\n  Add the lines the person picks to sources.txt, then run curio workflow again.`,
     };
   const dbFile = join(dir, ".curio", "db.sqlite");
+  const lost = lostDatabase(dir);
+  if (lost) return { state: "day not built", text: `The database is gone, and with it your earlier pages. A backup exists.\nNext: copy ${lost.saved} to ${lost.file}, then run curio workflow again.\nOr start over without it: curio up (it will say how).` };
   if (!existsSync(dbFile)) return notBuilt(dir);
   const db = new Database(dbFile, { readonly: true });
   try {
-    const failing = db.query("select name, url, last_error from sources where last_error is not null").all() as { name: string | null; url: string; last_error: string }[];
+    const listed = new Set(sources.map((s) => s.url)); // a line that was taken out no longer fails
+    const failing = (db.query("select name, url, last_error from sources where last_error is not null").all() as { name: string | null; url: string; last_error: string }[]).filter((s) => listed.has(s.url));
     if (failing.length) {
       const lines = failing.map((s) => `${s.name ? `${clean(s.name)}: ` : ""}${clean(bare(s.url), 120)}: ${clean(s.last_error.replace(s.url, "it"), 120)}`).join("\n");
       return {
