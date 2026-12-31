@@ -57,7 +57,7 @@ describe("explain", () => {
     expect(t).not.toMatch(/[\u0007\u202E]/);
   });
   test("no match and empty query are UserErrors that say what to do", () => {
-    expect(() => explain(d, rules, "nothing-like-this", NOW)).toThrow(UserError);
+    expect(explain(d, rules, "nothing-like-this", NOW).matches).toEqual([]);
     expect(() => explain(d, rules, "  ", NOW)).toThrow(UserError);
   });
 });

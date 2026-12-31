@@ -292,7 +292,7 @@ async function explainCommand(p: Parsed) {
     return lines.length ? EXIT.ok : EXIT.problem;
   }
   if (!lines.length) {
-    say(`Nothing matches "${clean(query)}". Try a shorter piece of the title, or the source's name.`);
+    say(`Nothing matches "${clean(query)}". explain looks at items first seen since the last edition. Try an id prefix, a title word, a source name or an address.`);
     return EXIT.problem;
   }
   for (const l of lines) say(`${l.id.slice(0, 8)}  ${l.outcome}  score ${l.score}  ${l.source}: ${l.title}\n          ${l.why}`);
