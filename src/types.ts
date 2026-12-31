@@ -47,6 +47,7 @@ export type Edition = {
   writeUps: WriteUpState;
   writeUpNote: string | null;
   failedSources: { name: string; reason: string }[];
+  busySources: string[];
 };
 
 /** How the last `curio up` ended, for the page and doctor. */

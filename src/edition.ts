@@ -65,9 +65,13 @@ export function loadEdition(db: Database, date: string): Edition | null {
   const missing = picks.some((p) => !p.writeUp && sendable([p.item]).length);
   const writeUps: WriteUpState = !missing ? "ok" : e.write_up_runs >= MAX_WRITE_UP_RUNS ? "teasers only" : "pending";
   const failed = db.query("select name, url, last_error from sources where last_error is not null order by url").all() as Row[];
+  const busy = db
+    .query("select name, url from sources where rest_until > ?1 and (last_ok_at is null or last_ok_at < ?1) and last_error is null order by name, url")
+    .all(e.built_at) as Row[];
   return {
     date, builtAt: e.built_at, picks, leftOut: e.left_out, writeUps, writeUpNote: e.write_up_note,
     failedSources: failed.map((f) => ({ name: f.name ?? f.url, reason: f.last_error })),
+    busySources: busy.map((s) => s.name ?? s.url),
   };
 }
 

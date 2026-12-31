@@ -30,5 +30,5 @@ export function examplePicks(date: string, count: number, writeUps = true): Pick
 }
 
 export function exampleEdition(date = "2026-12-30", count = SEEDS.length, over: Partial<Edition> = {}): Edition {
-  return { date, builtAt: iso(date, "06:31"), picks: examplePicks(date, count), leftOut: 14, writeUps: "ok", writeUpNote: null, failedSources: [], ...over };
+  return { date, builtAt: iso(date, "06:31"), picks: examplePicks(date, count), leftOut: 14, writeUps: "ok", writeUpNote: null, failedSources: [], busySources: [], ...over };
 }

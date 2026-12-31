@@ -132,6 +132,20 @@ describe("write-ups", () => {
     d.run("insert into sources (url, name, last_error) values ('https://x.example/f', 'X', 'HTTP 503'), ('https://y.example/f', null, null)");
     expect(loadEdition(d, "2026-12-30")!.failedSources).toEqual([{ name: "X", reason: "HTTP 503" }]);
   });
+  test("a feed whose host was too busy is named until it answers, and is not a failure", () => {
+    const d = setup();
+    const built = loadEdition(d, "2026-12-30")!.builtAt;
+    const at = (minutes: number) => new Date(Date.parse(built) + minutes * 60_000).toISOString();
+    const add = d.query("insert into sources (url, name, last_ok_at, rest_until) values (?, ?, ?, ?)");
+    add.run("https://v.example/1", "Busy", at(-600), at(30));
+    add.run("https://v.example/2", "Read before the host got busy", built, at(30));
+    add.run("https://v.example/3", "Busy yesterday", built, at(-900));
+    const e = loadEdition(d, "2026-12-30")!;
+    expect(e.busySources).toEqual(["Busy"]);
+    expect(e.failedSources).toEqual([]);
+    d.run("update sources set last_ok_at = ? where name = 'Busy'", [at(360)]);
+    expect(loadEdition(d, "2026-12-30")!.busySources).toEqual([]);
+  });
 });
 
 describe("write-ups for items that cannot get one", () => {

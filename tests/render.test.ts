@@ -25,6 +25,7 @@ function hostile(): Edition {
   });
   e.writeUpNote = HOSTILE;
   e.failedSources = [{ name: HOSTILE, reason: HOSTILE }];
+  e.busySources = [HOSTILE];
   return e;
 }
 

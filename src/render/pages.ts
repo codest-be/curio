@@ -173,6 +173,7 @@ const editionBody = (e: Edition, today: boolean, earlier: Near, later: Near, up:
     <h2 class="today-end-title">${quiet ? "Nothing new today." : "That’s your stack."}</h2>
     ${e.leftOut > 0 ? h`<p class="today-end-next">${e.leftOut} more left out. Miss something? Tell Claude what you want more of, or ask it why.</p>` : ""}
     ${failed ? h`<p class="today-end-next">Could not reach: ${failed}.</p>` : ""}
+    ${e.busySources.length ? h`<p class="today-end-next">Not read, because the site was too busy: ${e.busySources.join(", ")}. Curio asks again the next morning.</p>` : ""}
     <div class="today-words">
       ${earlier ? h`<a class="cs-button" data-variant="link" href="${up + earlier.href}">${today ? "Yesterday’s edition" : "Earlier"}: ${dateWords(earlier.date)}</a>` : ""}
       ${later ? h`<a class="cs-button" data-variant="link" href="${up + later.href}">Later: ${dateWords(later.date)}</a>` : ""}
