@@ -3,7 +3,7 @@ import { localDate } from "../edition";
 import { asSaved, type Saved } from "../saved";
 import { videoId } from "../transcript";
 import type { Day, Edition, Item, LastRun, Pick } from "../types";
-import { css } from "./assets";
+import { css, look } from "./assets";
 import { h, plain, raw, safeHref } from "./html";
 import { sourceMark, sourcePlate } from "./mark";
 
@@ -77,6 +77,15 @@ const placeOf = (item: Item, up: string) => {
   return href ? { href, out: OUT } : null;
 };
 
+/** What the player needs of an episode; a page on https may not play http. */
+const soundOf = (item: Item) => {
+  const sound = item.kind === "episode" ? safeHref(item.audioUrl ?? "").replace(/^http:/i, "https:") : "";
+  return sound ? JSON.stringify({ id: item.id, title: listTitle(item.title), source: item.sourceName, sound, minutes: item.minutes }) : null;
+};
+
+/** On "Listen" the episode starts, and its page opens. */
+const listen = (item: Item) => (soundOf(item) ? h` data-listen="${soundOf(item)}"` : "");
+
 const act = ({ item }: Pick) => (item.kind === "episode" ? "Listen" : item.kind === "video" ? "Watch" : "Read on site");
 
 const OUT = raw(`rel="noopener noreferrer"`);
@@ -111,7 +120,7 @@ const lead = (pick: Pick, date: string, up: string) => {
     ${meta(pick, date, true)}
     <p class="today-short"><span class="cs-sr-only">${words.label} </span>${plain(words.short, 300)}</p>
     ${points(words.points, "curio-points")}
-    ${to ? h`<div class="today-signs"><a class="cs-button" data-variant="primary" href="${to.href}" ${to.out}>${act(pick)}${length(pick) ? h`<span class="today-length">${length(pick)}</span>` : ""}</a>${save(pick, date, "Save")}</div>` : ""}
+    ${to ? h`<div class="today-signs"><a class="cs-button" data-variant="primary" href="${to.href}" ${to.out}${listen(item)}>${act(pick)}${length(pick) ? h`<span class="today-length">${length(pick)}</span>` : ""}</a>${save(pick, date, "Save")}</div>` : ""}
   </div>
 </article>`;
 };
@@ -131,7 +140,7 @@ const row = (pick: Pick, date: string, up: string, take = "") => {
     <p class="curio-short">${plain(words.short, 500)}</p>
     ${points(words.points, "curio-points")}
     ${pick.why ? h`<p class="curio-why"><b>Why this?</b> ${pick.why}</p>` : ""}
-    ${to ? h`<p class="today-words"><a class="cs-button" data-variant="link" href="${to.href}" ${to.out}>${act(pick)}</a></p>` : ""}
+    ${to ? h`<p class="today-words"><a class="cs-button" data-variant="link" href="${to.href}" ${to.out}${listen(item)}>${act(pick)}</a></p>` : ""}
   </div>
 </details></li>`;
 };
@@ -164,11 +173,29 @@ const missed = ({ leftOut, missed: items, date }: Edition) => {
   </details>`;
 };
 
-// A static page cannot know the time, so this is the one script: it shows the banner when the build is older than 26 hours.
+// A static page cannot know the time, so this script inside it shows the banner when the build is older than 26 hours.
 const STALE_SCRIPT = `(function(){var b=document.body.dataset.built,s=document.getElementById("stale");if(!b||!s)return;var h=(Date.now()-Date.parse(b))/36e5;if(!(h>${STALE_HOURS}))return;document.getElementById("stale-age").textContent=h<48?Math.round(h)+" hours":Math.floor(h/24)+" days";s.hidden=false})()`;
 
 const OWL_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#8fd0d3"/><path d="M22 6C32 14 40 16 50 16C60 16 68 14 78 6C82 18 82 30 81 44C80 58 74 72 50 72C26 72 20 58 19 44C18 30 18 18 22 6Z" fill="#0a2e38"/><g fill="#fafaf6"><circle cx="36" cy="37" r="13"/><circle cx="64" cy="37" r="13"/></g><g fill="#0a2e38"><circle cx="36" cy="37" r="6.5"/><circle cx="64" cy="37" r="6.5"/></g><path d="M44 45H56L50 58Z" fill="#f4c431"/><path d="M6 62C22 58 38 60 50 68C62 60 78 58 94 62V92C78 88 62 90 50 97C38 90 22 88 6 92Z" fill="#fafaf6"/><path d="M48 67H52V96H48Z" fill="#0a2e38"/></svg>`;
 export const favicon = `data:image/svg+xml,${encodeURIComponent(OWL_SVG)}`;
+
+const RATES = ["0.8", "1", "1.2", "1.5", "1.75", "2"];
+const PLAY = h`<svg class="curio-play-mark" viewBox="0 0 24 24" aria-hidden="true"><path class="curio-when-paused" d="M7 4l13 8-13 8z"/><path class="curio-when-playing" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>`;
+
+const skip = (seconds: number) => h`<button type="button" class="cs-button" data-variant="quiet" data-skip="${seconds}" aria-label="${seconds < 0 ? "Back" : "Forward"} 15 seconds"${seconds > 0 ? raw(" data-roomy") : ""}>${seconds < 0 ? "−" : "+"}15</button>`;
+
+// Empty until an episode plays: look/player.js fills it, and keeps it while the page above it changes.
+const PLAYER = h`<section class="cs-playerbar" id="player" aria-label="Player" hidden>
+  <audio preload="none"></audio>
+  <div class="cs-playerbar-line" aria-hidden="true"></div>
+  <div class="cs-playerbar-inner">
+    <a class="cs-playerbar-now" id="player-link"><span class="cs-playerbar-title" id="player-title"></span><span class="cs-playerbar-source" id="player-place" role="status"></span></a>
+    <div class="cs-playerbar-controls" role="group" aria-label="Playback">${skip(-15)}<button type="button" class="cs-button" data-variant="primary" data-icon-only id="player-toggle" aria-label="Play">${PLAY}</button>${skip(15)}</div>
+    <div class="cs-playerbar-scrub" data-roomy><span id="player-now" aria-hidden="true"></span><input type="range" id="player-at" min="0" step="1" value="0" aria-label="Position"><span id="player-all" aria-hidden="true"></span></div>
+    <label class="cs-playerbar-speed" data-roomy><span class="cs-sr-only">Speed</span><select id="player-rate">${RATES.map((r) => h`<option value="${r}">${r}×</option>`)}</select></label>
+    <button type="button" class="cs-button" data-variant="quiet" data-icon-only id="player-close" aria-label="Close the player"><svg class="curio-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
+  </div>
+</section>`;
 
 type Frame = { title: string; depth: 0 | 1; current: "today" | "saved" | "earlier" | ""; body: Html; built?: string; trouble?: LastRun | null };
 
@@ -176,10 +203,10 @@ const shell = ({ title, depth, current, body, built, trouble }: Frame) => {
   const up = depth ? "../" : "";
   const link = (path: string, label: string, key: Frame["current"]) => h`<a class="cs-bar-link" href="${up + path}index.html"${current === key ? raw(' aria-current="page"') : ""}>${label}</a>`;
   return h`<!doctype html>
-<html lang="en">
+<html lang="en" data-look="${look}">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
@@ -200,6 +227,7 @@ ${trouble ? h`<aside class="curio-stale" role="status"><b>The last run failed</b
 <main class="cs-page" id="page" tabindex="-1"><div class="home">
 ${body}
 </div></main>
+${PLAYER}
 ${built && !trouble ? h`<script>${raw(STALE_SCRIPT)}</script>` : ""}
 <script src="${up}assets/player.js" data-progress="${up}api/progress"></script>
 <script src="${up}assets/saved.js" data-api="${up}api/saved"></script>
@@ -258,19 +286,12 @@ ${editions[0] ? buildLine(editions[0]) : ""}`;
 /** What was said is stored as one line: a new paragraph after some 400 characters, at the end of a sentence when there is one. */
 export const paragraphs = (said: string): string[] => said.match(/\S.{0,399}$|\S.{399,899}?[.!?…]["'”’»)]*(?=\s|$)|\S.{0,899}(?=\s|$)|\S{900}/gsu) ?? [];
 
-const RATES = ["0.8", "1", "1.2", "1.5", "1.75", "2"];
-
 const playerOf = ({ item }: Pick) => {
   const video = item.kind === "video" && safeHref(item.url) ? videoId(item.url) : null;
   if (video) return h`<button type="button" class="curio-video" data-video="${video}" aria-label="Play ${listTitle(item.title)}">${raw(sourcePlate(item.sourceName))}<span class="cs-button" data-variant="primary">Play video</span></button>`;
-  const sound = safeHref(item.audioUrl ?? "").replace(/^http:/i, "https:"); // a page on https may not play http
-  if (item.kind !== "episode" || !sound) return "";
-  const skip = (seconds: number) => h`<button type="button" class="cs-button" data-skip="${seconds}" aria-label="${seconds < 0 ? "Back" : "Forward"} 15 seconds">${seconds < 0 ? "−" : "+"}15 s</button>`;
-  return h`<section class="curio-player" aria-label="Player">
-  <audio controls preload="none" src="${sound}" data-id="${item.id}" data-title="${listTitle(item.title)}" data-source="${item.sourceName}"></audio>
-  <div class="curio-player-row">${skip(-15)}${skip(15)}<label>Speed <select id="player-rate">${RATES.map((r) => h`<option value="${r}">${r}×</option>`)}</select></label></div>
-  <p class="curio-player-place" id="player-place" role="status"></p>
-</section>`;
+  const episode = soundOf(item);
+  if (!episode) return "";
+  return h`<div class="curio-play"><button type="button" class="cs-button" data-variant="primary" data-play="${episode}">${PLAY}<span>Listen${item.minutes ? h` <span class="today-length">${item.minutes} min</span>` : ""}</span><span>Pause</span></button><noscript><audio controls preload="none" src="${JSON.parse(episode).sound}"></audio></noscript></div>`;
 };
 
 const itemBody = (pick: Pick, date: string) => {

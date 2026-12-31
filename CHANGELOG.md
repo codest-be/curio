@@ -12,7 +12,7 @@ The first release. Curio turns the feeds you follow into one page a day.
 - **Set up by you or by your agent.** `curio setup` asks what you like and makes the first page. The README has a text to paste into your agent, which then does it with you.
 - **You decide what is on it.** Two plain text files hold your feeds and your rules. Tell Claude "no more crypto", and it shows you the line before it writes it. `curio explain` says why something was picked or left out, and "keep the second one" puts a pick in a list of your own.
 - **Saved for later.** A bookmark on every pick puts it on the Saved page, under what to read, listen to and watch. Your phone and laptop show the same list when both open the shared page.
-- **Listen and watch right here.** An episode or video opens on its own page, with the summary, the player and what was said. Stop an episode on your phone and go on from there on your laptop, when both open the shared page.
+- **Listen and watch right here.** An episode or video opens on its own page, with the summary and what was said. An episode keeps playing at the foot of the page while you read on. Stop an episode on your phone and go on from there on your laptop, when both open the shared page.
 - **Every morning, by itself**, on a Mac, Linux or Windows. On a Linux machine that is always on, `curio share` shows the page to your own devices over Tailscale.
 - **Podcasts and videos** are summarised from their transcript when there is one. Your own machine or a transcription service can listen to the others, up to three hours of sound a day.
 - **You hear about trouble.** When a morning fails, the page says when and why, and `curio doctor` says what to do. A backup of your archive is made after every good run.

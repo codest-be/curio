@@ -39,8 +39,8 @@ function browser(answer?: (path: string, init: RequestInit) => Promise<Response>
   const open = async (html: string) => {
     const { document, Event } = parseHTML(html);
     const settle = () => Bun.sleep(40);
-    const fetcher = (path: string, init: RequestInit) => answer!(path.replace(/^(\.\.\/)?api\/saved/, ""), init);
-    new Function("document", "location", "localStorage", "fetch", "addEventListener", "alert", "Event", script)(document, { protocol: answer ? "http:" : "file:" }, localStorage, fetcher, () => {}, (m: string) => alerts.push(m), Event);
+    const fetcher = (path: string, init: RequestInit) => answer!(path.replace(/^.*\/api\/saved/, ""), init);
+    new Function("document", "location", "localStorage", "fetch", "addEventListener", "alert", "Event", script)(document, new URL(answer ? "http://curio.test/saved/index.html" : "file:///curio/site/saved/index.html"), localStorage, fetcher, () => {}, (m: string) => alerts.push(m), Event);
     await settle();
     const all = (selector: string): any[] => [...document.querySelectorAll(selector)];
     return {

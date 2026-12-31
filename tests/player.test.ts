@@ -18,7 +18,8 @@ episode.item.transcript = `The wind was loud that night. ${HOSTILE}`;
 episode.writeUp = { itemId: episode.item.id, inShort: "Three visitors to a lighthouse.", takeaways: ["The lamp still turns."] };
 video.item.url = "https://www.youtube.com/watch?v=abcdefghijk";
 const pages = renderPages([edition]);
-const page = pages[`item/${episode.item.id}.html`]!;
+const path = `item/${episode.item.id}.html`;
+const page = pages[path]!;
 
 const dir = mkdtempSync(join(tmpdir(), "curio-player-"));
 const db = openDb(dir);
@@ -30,25 +31,51 @@ afterAll(() => void server.stop(true));
 const api = (path = "", init?: RequestInit) => fetch(new URL(`/api/progress${path}`, server.url), init);
 const places = async () => (await api()).json();
 
-/** One browser with a recording of 46 minutes. `answer` is what the page's server says; without it the page was opened from disk. */
+/** One browser with recordings of 46 minutes. `answer` is what the page's server says; without it the pages were opened from disk. */
 function browser(answer?: (path: string, init: RequestInit) => Promise<Response>) {
   const store = new Map<string, string>();
   const localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
-  const open = async (html: string) => {
-    const { document, Event } = parseHTML(html);
-    const audio = document.querySelector("audio") as any;
-    if (audio) Object.assign(audio, { currentTime: 0, readyState: 0, duration: NaN, paused: true, ended: false });
-    const fetcher = (path: string, init: RequestInit) => answer!(path.replace(/^(\.\.\/)?api\/progress/, ""), init);
-    new Function("document", "location", "localStorage", "fetch", "addEventListener", "navigator", "setInterval", player)(document, { protocol: answer ? "http:" : "file:" }, localStorage, fetcher, () => {}, {}, () => {});
+  const root = answer ? "http://curio.test/" : "file:///curio/site/";
+  const open = async (path: string) => {
+    const { document, Event } = parseHTML(pages[path]!);
+    const left: string[] = []; // where the browser itself was sent, which stops the sound
+    const location = Object.assign(new URL(path, root), { assign: (url: string) => void left.push(url), reload: () => void left.push("reload") });
+    const entries: { url: string; state: unknown }[] = [{ url: location.href, state: null }];
+    let at = 0;
+    const history = {
+      get state() { return entries[at]!.state; },
+      replaceState: (state: unknown) => void (entries[at]!.state = state),
+      pushState: (state: unknown, _: string, url: string) => { entries.splice(++at, Infinity, { url, state }); location.href = url; },
+    };
+    const on = new Map<string, (e: object) => void>();
+    const audio = document.querySelector("#player audio") as any;
+    Object.assign(audio, { currentTime: 0, readyState: 0, duration: NaN, paused: true, ended: false, load: () => {} });
+    audio.play = async () => { audio.paused = false; audio.dispatchEvent(new Event("play")); };
+    audio.pause = () => { if (!audio.paused) { audio.paused = true; audio.dispatchEvent(new Event("pause")); } };
+    const fetcher = async (url: string, init: RequestInit) => {
+      if (url.startsWith(`${root}api/progress`)) return answer!(url.slice(`${root}api/progress`.length), init);
+      const page = pages[url.slice(root.length)];
+      return page ? new Response(page) : new Response(null, { status: 404 });
+    };
+    class DOMParser { parseFromString = (html: string) => parseHTML(html).document; }
+    const world = { document, location, history, localStorage, fetch: fetcher, addEventListener: (type: string, f: (e: object) => void) => on.set(type, f), navigator: {}, setInterval: () => {}, scrollTo: () => {}, scrollY: 0, DOMParser, Event };
+    new Function(...Object.keys(world), player)(...Object.values(world));
     const settle = () => Bun.sleep(40);
     const happens = async (type: string, state = {}) => { Object.assign(audio, state); audio.dispatchEvent(new Event(type)); await settle(); };
+    /** Whether Curio took the click, or left it to the browser. */
+    const click = async (el: any, keys = {}): Promise<boolean> => {
+      const e = Object.assign(new Event("click", { bubbles: true, cancelable: true }), keys);
+      el.dispatchEvent(e);
+      await settle();
+      return e.defaultPrevented;
+    };
     await settle();
     return {
-      document, audio, happens,
-      play: async () => { await happens("play", { paused: false }); await happens("loadedmetadata", { readyState: 1, duration: 46 * 60 }); },
+      document, audio, happens, click, left, location,
+      play: async () => { await click(document.querySelector("button[data-play]")); await happens("loadedmetadata", { readyState: 1, duration: 46 * 60 }); },
+      back: async () => { location.href = entries[--at]!.url; on.get("popstate")!({}); await settle(); },
       says: () => document.getElementById("player-place")!.textContent,
       heard: () => [...document.querySelectorAll("[data-heard]")].map((m) => m.textContent).filter(Boolean),
-      click: async (el: any) => { el.dispatchEvent(new Event("click", { bubbles: true })); await settle(); },
     };
   };
   return { open, store };
@@ -62,7 +89,7 @@ test("an episode or video opens on a page of its own, an article on its own site
   expect(today).toContain(`href="${edition.picks[0]!.item.url}"`);
   expect(Object.keys(pages).filter((p) => p.startsWith("item/"))).toHaveLength(2);
   expect(page).toContain("The lamp still turns.");
-  expect(page).toContain('src="https://sound.example/212.mp3"');
+  expect(JSON.parse(parseHTML(page).document.querySelector("button[data-play]")!.getAttribute("data-play")!).sound).toBe("https://sound.example/212.mp3");
   expect(page).toContain(`href="${episode.item.url}"`);
 });
 
@@ -86,7 +113,7 @@ test("without a transcript the page says so and shows the show notes, never the 
   expect(html).toContain("There is no transcript");
   expect(html).toContain("Three people who still visit the tower");
   expect(html).not.toContain("MODEL SUMMARY");
-  expect(html).not.toContain("<audio");
+  expect(html).not.toContain("data-play=");
 });
 
 test("paragraphs lose no words, with or without full stops, spaces or short sentences", () => {
@@ -100,53 +127,118 @@ test("paragraphs lose no words, with or without full stops, spaces or short sent
 });
 
 test("what the phone heard, the laptop continues, and the day's page says what is left", async () => {
-  const phone = await browser(real).open(page);
-  expect(phone.says()).toBe("");
+  const phone = await browser(real).open(path);
+  expect(phone.document.getElementById("player")!.hasAttribute("hidden")).toBe(true);
   await phone.play();
   await phone.happens("pause", { currentTime: 754.6, paused: true });
   expect(await places()).toEqual({ [episode.item.id]: { seconds: 754, done: false } });
 
-  const laptop = await browser(real).open(page);
-  expect(laptop.says()).toContain("Continues at 12:34, on all your devices");
-  await laptop.happens("pause"); // nothing was played yet, so nothing may overwrite the place
+  const laptop = await browser(real).open(path);
   await laptop.play();
   expect(laptop.audio.currentTime).toBe(754);
   await laptop.click(laptop.document.querySelector('[data-skip="-15"]'));
   expect(laptop.audio.currentTime).toBe(739);
-  expect((await browser(real).open(pages["index.html"]!)).heard()).toEqual(["33 min left"]);
+  expect((await browser(real).open("index.html")).heard()).toEqual(["33 min left"]);
 
   await laptop.happens("ended", { currentTime: 2760, paused: true, ended: true });
   expect(await places()).toEqual({ [episode.item.id]: { seconds: 0, done: true } });
-  expect((await browser(real).open(pages["index.html"]!)).heard()).toEqual(["Finished"]);
+  expect((await browser(real).open("index.html")).heard()).toEqual(["Finished"]);
 });
 
 test("a page from disk, or from a server that only has files, keeps the place in the browser", async () => {
   for (const b of [browser(), browser(async () => new Response(null, { status: 404 }))]) {
-    const first = await b.open(page);
+    const first = await b.open(path);
     await first.play();
     await first.happens("pause", { currentTime: 60, paused: true });
-    expect((await b.open(page)).says()).toContain("Continues at 01:00, in this browser");
+    const later = await b.open("index.html"); // the bar is there again, and waits
+    expect(later.says()).toContain("Continues at 01:00, in this browser");
+    expect(later.audio.getAttribute("src")).toBeNull();
+    await later.happens("pause"); // nothing was played yet, so nothing may overwrite the place
+    await later.click(later.document.getElementById("player-toggle"));
+    await later.happens("loadedmetadata", { readyState: 1, duration: 2760 });
+    expect(later.audio.currentTime).toBe(60);
   }
 });
 
 test("when Curio does not answer, the page says so, and the place is kept once it is back", async () => {
   let up = false;
   const b = browser((path, init) => (up ? real(path, init) : Promise.reject(new Error("offline"))));
-  const p = await b.open(page);
-  expect(p.says()).toContain("Curio did not answer");
+  const p = await b.open(path);
   await p.play();
   await p.happens("pause", { currentTime: 100, paused: true });
   expect(p.says()).toContain("your place is not kept");
-  expect(b.store.size).toBe(0);
+  expect(b.store.has("curio-progress")).toBe(false);
   up = true;
   await p.happens("pause");
   expect(await places()).toEqual({ [episode.item.id]: { seconds: 100, done: false } });
 });
 
+test("it plays on while you move through Curio, and Back finds the page as it was left", async () => {
+  const sent: string[] = [];
+  const p = await browser((path, init) => (init.method && sent.push(path), real(path, init))).open("index.html");
+  const link = (href: string) => p.document.querySelector(`main a[href="${href}"], nav a[href="${href}"]`);
+  const row = p.document.querySelector("main details")!;
+  row.setAttribute("open", "");
+
+  expect(await p.click(p.document.querySelector("a[data-listen]"))).toBe(true); // one tap plays it and opens its page
+  await p.happens("loadedmetadata", { readyState: 1, duration: 2760 });
+  expect([p.location.pathname, p.audio.paused]).toEqual([`/${path}`, false]);
+  expect(p.document.getElementById("player")!.hasAttribute("data-own")).toBe(true);
+  expect(await p.click(link("../saved/index.html"))).toBe(true);
+  expect(p.location.pathname).toBe("/saved/index.html");
+  expect(p.document.querySelector("nav a[aria-current]")!.textContent).toBe("Saved");
+  expect(p.document.title).toContain("Saved");
+  expect([p.document.querySelector("#player audio") === p.audio, p.audio.paused, p.left]).toEqual([true, false, []]);
+  await p.happens("pause", { currentTime: 1500, paused: true });
+  expect(sent).toEqual([`/${episode.item.id}/1500`]); // still the right address, two pages further
+  await p.audio.play();
+
+  await p.back();
+  await p.back();
+  expect(p.location.pathname).toBe("/index.html");
+  expect(p.document.querySelector("main details") === row && row.hasAttribute("open")).toBe(true);
+  expect(p.heard()).toEqual(["21 min left"]);
+
+  await p.click(p.document.getElementById("player-close"));
+  expect([p.audio.paused, p.audio.getAttribute("src"), p.document.getElementById("player")!.hasAttribute("hidden")]).toEqual([true, null, true]);
+});
+
+test("another site, a new tab and a page from disk are left to the browser, and a page that is gone does not stop the sound", async () => {
+  const p = await browser(real).open("index.html");
+  expect(await p.click(p.document.querySelector(`main a[href="${edition.picks[0]!.item.url}"]`))).toBe(false);
+  expect(await p.click(p.document.querySelector(`main a[href="${path}"]`), { metaKey: true })).toBe(false);
+  const disk = await browser().open("index.html");
+  expect(await disk.click(disk.document.querySelector(`main a[href="${path}"]`))).toBe(false);
+
+  await p.click(p.document.querySelector("a[data-listen]"));
+  const gone = p.document.querySelector('nav a[href="../saved/index.html"]')!;
+  gone.setAttribute("href", "../gone.html");
+  await p.click(gone);
+  expect([p.left, p.audio.paused, p.says()]).toEqual([[], false, "That page did not open. Try again."]);
+  p.audio.pause();
+  await p.click(gone);
+  expect(p.left).toEqual(["http://curio.test/gone.html"]);
+});
+
+test("a second episode starts at its own place, and the first one keeps its own", async () => {
+  const kept: string[] = [];
+  const p = await browser(async (path, init) => (init.method ? (kept.push(path), new Response(null, { status: 204 })) : Response.json({ second: { seconds: 30, done: false } }))).open(path);
+  await p.play();
+  p.audio.currentTime = 900;
+  const button = p.document.querySelector("button[data-play]")!;
+  button.setAttribute("data-play", JSON.stringify({ id: "second", title: "B", source: "S", sound: "https://sound.example/b.mp3", minutes: 9 }));
+  p.audio.readyState = 0; // what a new recording does
+  await p.click(button);
+  await p.happens("loadedmetadata", { readyState: 1, duration: 540 });
+  expect(kept).toEqual([`/${episode.item.id}/900`]);
+  expect([p.audio.getAttribute("src"), p.audio.currentTime, p.audio.paused]).toEqual(["https://sound.example/b.mp3", 30, false]);
+  expect(p.document.getElementById("player-title")!.textContent).toBe("B");
+});
+
 test("YouTube is asked for nothing until the tap", async () => {
   const html = pages[`item/${video.item.id}.html`]!;
   expect(html).not.toContain("<iframe");
-  const p = await browser(real).open(html);
+  const p = await browser(real).open(`item/${video.item.id}.html`);
   await p.click(p.document.querySelector("button[data-video]"));
   const frame = p.document.querySelector("iframe")!;
   expect(frame.getAttribute("src") ?? frame.src).toStartWith("https://www.youtube-nocookie.com/embed/abcdefghijk?");

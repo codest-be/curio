@@ -2,7 +2,7 @@
 // Titles and links in it came from feeds: they go in as text, never as markup.
 (() => {
   const KEY = "curio-saved";
-  const api = document.querySelector("script[data-api]").dataset.api;
+  const api = new URL(document.querySelector("script[data-api]").dataset.api, location.href).href; // whole, because the page's own address changes
   let list = [];
   let shared = null; // unknown until the list has loaded once
 
@@ -93,6 +93,11 @@
     });
   });
 
+  document.addEventListener("curio-page", () => { // player.js has put another page here
+    fill();
+    paint();
+    refresh();
+  });
   // Another device or tab may have changed the list meanwhile.
   document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && refresh());
   addEventListener("pageshow", (e) => e.persisted && refresh());

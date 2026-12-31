@@ -17,6 +17,9 @@ const all = `${tokens}\n@media (prefers-color-scheme: dark) { :root:not([data-th
 /** Goes inside every page, so a page can never arrive without it. Only the fonts are files. */
 export const css = (root: string) => all.replaceAll("./fonts/", `${root}assets/fonts/`);
 
+/** Changes with every change of the look or the scripts, so an open page knows it is of an older Curio. */
+export const look = Bun.hash(all + savedJs + playerJs).toString(36);
+
 export const script: string = savedJs;
 export const player: string = playerJs;
 
