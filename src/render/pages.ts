@@ -79,9 +79,18 @@ const placeOf = (item: Item, up: string) => {
 };
 
 /** What the player needs of an episode; a page on https may not play http. */
+/** A recording on a private address is offered only from the feed's own host, which a person opened with "allow host:". */
+const sameHost = (a: string, b: string) => {
+  try {
+    return new URL(a).host === new URL(b).host;
+  } catch {
+    return false;
+  }
+};
+
 const soundOf = (item: Item) => {
   const sound = item.kind === "episode" ? safeHref(item.audioUrl ?? "").replace(/^http:/i, "https:") : "";
-  return sound && !blockedHost(new URL(sound).hostname) ? JSON.stringify({ id: item.id, title: listTitle(item.title), source: item.sourceName, sound, minutes: item.minutes }) : null;
+  return sound && (!blockedHost(new URL(sound).hostname) || sameHost(sound, item.sourceUrl)) ? JSON.stringify({ id: item.id, title: listTitle(item.title), source: item.sourceName, sound, minutes: item.minutes }) : null;
 };
 
 /** On "Listen" the episode starts, and its page opens. */

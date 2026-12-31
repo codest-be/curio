@@ -271,6 +271,8 @@ test("a recording on a private address is not offered, so the reader's browser i
   pick.item.audioUrl = "http://169.254.169.254/latest/x.mp3";
   const html = Object.values(renderPages([e])).join("");
   expect(html).not.toContain("169.254.169.254");
+  pick.item.sourceUrl = "http://169.254.169.254/feed.xml"; // a feed a person opened with allow host: may serve its own recordings
+  expect(Object.values(renderPages([e])).join("")).toContain("169.254.169.254");
 });
 
 test("YouTube is asked for nothing until the tap", async () => {

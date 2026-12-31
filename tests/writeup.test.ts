@@ -120,7 +120,7 @@ test("notes for the footer: timed out, bad answer, not signed in, rate limited",
 
 test("a company or product name with a dot is not an address", () => {
   const said = (in_short: string) => validate({ writeUps: [{ id: "a", in_short, takeaways: [] }] }, new Set(["a"])).length;
-  for (const fine of ["ASP.NET Core 9 ships faster routing.", "Booking.com raised prices by 4 percent.", "Node.js/TypeScript stays.", "It uses e.g. two keys."]) expect([fine, said(fine)]).toEqual([fine, 1]);
+  for (const fine of ["ASP.NET Core 9 ships faster routing.", "The author compares JavaScript: the language and the tools.", "Booking.com raised prices by 4 percent.", "Node.js/TypeScript stays.", "It uses e.g. two keys."]) expect([fine, said(fine)]).toEqual([fine, 1]);
   for (const link of ["Go to bit.ly/x now", "See www.evil.dev", "See evil.example.com", "https://a.b", "evil.xyz/login", "mailto:a@b.c", "evil[.]com is bad", "javascript:alert(1)"]) expect([link, said(link)]).toEqual([link, 0]);
 });
 
