@@ -42,10 +42,10 @@ Start here: curio setup (an agent uses init, find, up and schedule on instead)`;
 
 const COMMAND_HELP: Record<string, string> = {
   setup: "curio setup [dir]\n  Asks for your sites and the words you want or never want, makes the first page and opens it.\n  Safe to run again: it adds to what you have. Needs a person at a terminal.",
-  open: "curio open [--dir <folder>]\n  Opens today's page in your browser.",
+  open: "curio open [--dir <folder>]\n  Opens today's page in your browser: the shared one if `curio share` is on here, else the file.",
   schedule: "curio schedule on|off [--dir <folder>]\n  on: runs `curio up` at 06:30 and 12:30, or when the machine is back. Uses launchd on a Mac, systemd on Linux and Task Scheduler on Windows.\n  off: stops that. Your pages and files stay.",
   share: "curio share on|off [--dir <folder>]\n  on: serves the page on this machine and lets Tailscale show it to your own devices, never to the internet. Asks for your password (sudo). Linux with systemd.\n  off: stops both. Your pages and files stay.",
-  serve: "curio serve <port> [--dir <folder>]\n  Serves site/ at http://127.0.0.1:<port>/ until you stop it. Other machines cannot reach it.",
+  serve: "curio serve <port> [--dir <folder>]\n  Serves site/ and the saved list at http://127.0.0.1:<port>/ until you stop it. Other machines cannot reach it.",
   init: "curio init <dir>\n  Makes <dir> with sources.txt, rules.txt and CLAUDE.md. Refuses to touch a folder that is already a workspace.",
   find: "curio find <url> [--json]\n  Looks for the feeds of a site. Prints one line per feed: `<feed url> # <title>`. Paste the ones you want into sources.txt.\n  Exit 1 when none is found.",
   up: "curio up [--fresh] [--dir <folder>] [--json]\n  Fetches your sources, picks today's items by the rules in rules.txt, asks Claude for the short write-ups, builds site/.\n  Running it again the same day only retries missing write-ups and rebuilds the page; --fresh re-picks.\n  Reads rules.txt first, so a typo fails before any network call. Exit 3 if another run is in progress.",
@@ -228,9 +228,11 @@ async function openPage(ws: string) {
   const page = join(ws, "site", "index.html");
   if (!existsSync(page)) throw new UserError("There is no page yet", "Run curio up first.");
   const { run } = await import("./programs.ts");
+  const { localAddress } = await import("./share.ts");
+  const target = localAddress(ws) ?? page; // the shared page has the saved list of all devices
   const opener = { darwin: ["open"], win32: ["explorer.exe"] }[process.platform as string] ?? ["xdg-open"];
-  const opened = (await run([...opener, page])).ok || process.platform === "win32"; // explorer answers 1 when all is well
-  say(opened ? `Opened ${page}` : `Open this in your browser: ${page}`);
+  const opened = (await run([...opener, target])).ok || process.platform === "win32"; // explorer answers 1 when all is well
+  say(opened ? `Opened ${target}` : `Open this in your browser: ${target}`);
 }
 
 async function setup(p: Parsed): Promise<number> {

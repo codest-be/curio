@@ -38,8 +38,10 @@ test("nothing from a feed or a model reaches the page as markup", () => {
     expect(html).not.toContain("<b onclick");
     expect(html).not.toContain("javascript:");
     expect(html).not.toContain(`"onmouseover=`);
+    expect(html).not.toContain(`data-save="{"`);
   }
   expect(pages["index.html"]).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+  expect(pages["index.html"]!.match(/data-save=/g)).toHaveLength(2); // the third has no web address to save
 });
 
 test("html template escapes values, quotes and nested lists", () => {
@@ -83,7 +85,7 @@ test("an article without a write-up shows its teaser, labelled as from the feed"
 
 test("pages: today, each edition, the archive, and a footer with the build state", () => {
   const pages = renderPages([exampleEdition("2026-12-29", 5), exampleEdition("2026-12-30"), exampleEdition("2026-12-28", 0)]);
-  expect(Object.keys(pages).sort()).toEqual(["2026-12-28/index.html", "2026-12-29/index.html", "2026-12-30/index.html", "archive/index.html", "index.html"]);
+  expect(Object.keys(pages).sort()).toEqual(["2026-12-28/index.html", "2026-12-29/index.html", "2026-12-30/index.html", "archive/index.html", "index.html", "saved/index.html"]);
   const today = pages["index.html"]!;
   expect(today).toContain("Eight new Picks");
   expect(today).toContain("Wednesday 30 December · 6 to read, 1 to hear, 1 to watch");
@@ -167,7 +169,7 @@ test("renderSite builds site/ with assets, swaps it in, and a second build repla
   for (const p of e.picks) db.run("insert into picks (date, item_id, position, why, in_short, takeaways_json) values (?,?,?,?,?,?)", [e.date, p.item.id, p.position, p.why, p.writeUp?.inShort ?? null, JSON.stringify(p.writeUp?.takeaways ?? [])]);
 
   const first = await renderSite(db, dir);
-  expect(first.files).toBe(3 + 4);
+  expect(first.files).toBe(4 + 1 + 4);
   expect(readFileSync(join(dir, "site", "index.html"), "utf8")).toContain("Three new Picks");
   expect(readFileSync(join(dir, "site", "assets", "fonts", "piazzolla-latin.woff2")).length).toBeGreaterThan(1000);
   await renderSite(db, dir);

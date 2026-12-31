@@ -49,6 +49,8 @@ rsync -a --exclude '.site-*' --exclude site you@server:curio/ ~/backups/curio/
 
 `curio share on` runs a small server on the machine itself (`curio-web.service`, `127.0.0.1` only) and lets `tailscale serve` show that to your own devices. It takes a port that Tailscale does not use yet, from 8443 up, and shows the `sudo` command before running it. The first time, Tailscale may ask you to turn on HTTPS for your tailnet; it prints the link.
 
+The saved list lives there too, so your phone and laptop show the same one when both open that address. After you replace the `curio` program, run `systemctl --user restart curio-web` (or `curio share on` again), or the old one keeps answering.
+
 This is `serve`, not `funnel`. Do not use `funnel`: it would put the page on the public internet. Curio has no public mode on purpose: the page holds publishers' summaries and links, and publishers reserve rights on AI use and republishing.
 
 **Settings**, such as `CURIO_TRANSCRIBE` ([listen.md](listen.md)) or an `ANTHROPIC_API_KEY` if you use a key instead of your Claude sign-in, go in `~/.config/curio/env` too, mode 0600. Curio never prints a key.

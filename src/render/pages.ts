@@ -1,6 +1,7 @@
 import { listTitle } from "../../look/titles";
 import { localDate } from "../edition";
-import type { Edition, LastRun, Pick } from "../types";
+import { asSaved, type Saved } from "../saved";
+import type { Edition, Item, LastRun, Pick } from "../types";
 import { css } from "./assets";
 import { h, plain, raw, safeHref } from "./html";
 import { sourceMark, sourcePlate } from "./mark";
@@ -77,6 +78,14 @@ const meta = (pick: Pick, date: string, why = false) => {
   return h`<p class="today-meta"><span>${pick.item.sourceName}</span>${kind ? h`<span class="curio-kind">${kind}</span>` : ""}${length(pick) ? h`<span class="today-when">${length(pick)}</span>` : ""}${when ? h`<span class="today-when">${when}</span>` : ""}</p>${why && pick.why ? h`<p class="today-why"><span>Why this? ${pick.why}</span></p>` : ""}`;
 };
 
+const saveButton = (saved: Saved | null, label = "") =>
+  h`<button type="button" class="cs-button curio-save" data-variant="quiet"${label ? "" : raw(" data-icon-only")} aria-pressed="false" data-save="${JSON.stringify(saved)}" title="Save for later"${saved ? h` aria-label="Save for later: ${saved.title}"` : ""}><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1h7v10L6 8.2 2.5 11z"/></svg>${label}</button>`;
+
+const save = ({ item }: Pick, date: string, label = "") => {
+  const saved = asSaved(item, date);
+  return saved.url ? saveButton(saved, label) : "";
+};
+
 const points = (list: string[], cls: string) => (list.length ? h`<ul class="${cls}">${list.map((p) => h`<li>${p}</li>`)}</ul>` : "");
 
 const lead = (pick: Pick, date: string) => {
@@ -91,7 +100,7 @@ const lead = (pick: Pick, date: string) => {
     ${meta(pick, date, true)}
     <p class="today-short"><span class="cs-sr-only">${words.label} </span>${plain(words.short, 300)}</p>
     ${points(words.points, "curio-points")}
-    ${url ? h`<div class="today-signs"><a class="cs-button" data-variant="primary" href="${url}" ${OUT}>${act(pick)}${length(pick) ? h`<span class="today-length">${length(pick)}</span>` : ""}</a></div>` : ""}
+    ${url ? h`<div class="today-signs"><a class="cs-button" data-variant="primary" href="${url}" ${OUT}>${act(pick)}${length(pick) ? h`<span class="today-length">${length(pick)}</span>` : ""}</a>${save(pick, date, "Save")}</div>` : ""}
   </div>
 </article>`;
 };
@@ -104,7 +113,7 @@ const row = (pick: Pick, date: string) => {
   <summary class="today-row">
     <span class="today-mark"><span class="cs-row-thumb" aria-hidden="true">${raw(sourceMark(item.sourceName))}</span>${length(pick) ? h`<span class="today-mark-length">${length(pick)}</span>` : ""}</span>
     <div class="today-row-text"><h3 class="today-row-title">${listTitle(item.title)}</h3>${meta(pick, date)}</div>
-    <span class="today-signs">${chevron()}</span>
+    <span class="today-signs">${save(pick, date)}${chevron()}</span>
   </summary>
   <div class="curio-more">
     <p class="curio-label">${words.label}</p>
@@ -122,7 +131,7 @@ const STALE_SCRIPT = `(function(){var b=document.body.dataset.built,s=document.g
 const OWL_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#8fd0d3"/><path d="M22 6C32 14 40 16 50 16C60 16 68 14 78 6C82 18 82 30 81 44C80 58 74 72 50 72C26 72 20 58 19 44C18 30 18 18 22 6Z" fill="#0a2e38"/><g fill="#fafaf6"><circle cx="36" cy="37" r="13"/><circle cx="64" cy="37" r="13"/></g><g fill="#0a2e38"><circle cx="36" cy="37" r="6.5"/><circle cx="64" cy="37" r="6.5"/></g><path d="M44 45H56L50 58Z" fill="#f4c431"/><path d="M6 62C22 58 38 60 50 68C62 60 78 58 94 62V92C78 88 62 90 50 97C38 90 22 88 6 92Z" fill="#fafaf6"/><path d="M48 67H52V96H48Z" fill="#0a2e38"/></svg>`;
 export const favicon = `data:image/svg+xml,${encodeURIComponent(OWL_SVG)}`;
 
-type Frame = { title: string; depth: 0 | 1; current: "today" | "earlier" | ""; body: Html; built?: string; trouble?: LastRun | null };
+type Frame = { title: string; depth: 0 | 1; current: "today" | "saved" | "earlier" | ""; body: Html; built?: string; trouble?: LastRun | null };
 
 const shell = ({ title, depth, current, body, built, trouble }: Frame) => {
   const up = depth ? "../" : "";
@@ -143,13 +152,14 @@ const shell = ({ title, depth, current, body, built, trouble }: Frame) => {
 <a class="cs-skip" href="#page">Skip to the page</a>
 <header class="cs-bar"><div class="cs-bar-inner">
   <div class="cs-bar-lead"><a href="${up}index.html"><span class="cs-wordmark" data-size="sm" role="img" aria-label="CurioStack"><span aria-hidden="true"><b>Curio</b>Stack</span></span></a></div>
-  <nav class="cs-bar-nav" aria-label="Pages">${link("", "Today", "today")}${link("archive/", "Earlier", "earlier")}</nav>
+  <nav class="cs-bar-nav" aria-label="Pages">${link("", "Today", "today")}${link("saved/", "Saved", "saved")}${link("archive/", "Earlier", "earlier")}</nav>
 </div></header>
 ${trouble ? h`<aside class="curio-stale" role="status"><b>The last run failed</b>, on ${dateWords(localDate(new Date(trouble.at)))} at ${clock(trouble.at)}: ${trouble.reason}</aside>` : h`<aside class="curio-stale" id="stale" role="status" hidden><b>This page is out of date.</b> It was built <span id="stale-age"></span> ago. The machine that makes it may be off. On that machine, <code>curio doctor</code> says more.</aside>`}
 <main class="cs-page" id="page" tabindex="-1"><div class="home">
 ${body}
 </div></main>
 ${built && !trouble ? h`<script>${raw(STALE_SCRIPT)}</script>` : ""}
+<script src="${up}assets/saved.js" data-api="${up}api/saved"></script>
 </body>
 </html>
 `.text;
@@ -202,6 +212,17 @@ const archiveBody = (editions: Edition[]) => {
 ${editions[0] ? buildLine(editions[0]) : ""}`;
 };
 
+const PARTS: [Item["kind"], string][] = [["article", "To read"], ["episode", "To listen"], ["video", "To watch"]];
+
+// Which items are saved is only known in the browser: look/saved.js fills this in.
+const SAVED = h`<header class="cs-page-head today-field" data-bare><div class="today-count"><div class="cs-masthead"><p class="cs-eyebrow" id="saved-where">For later</p><h1 class="cs-greeting">Saved</h1></div></div></header>
+<div class="today-list">
+  ${PARTS.map(([kind, title]) => h`<section data-kind="${kind}" hidden><h2 class="today-part-title">${title}</h2><ol class="today-rows"></ol></section>`)}
+  <footer class="today-end" id="saved-none" hidden><h2 class="today-end-title">Nothing saved yet.</h2><p class="today-end-next">Tap the bookmark next to an article, episode or video to keep it for later.</p></footer>
+  <footer class="today-end" id="saved-failed" hidden><h2 class="today-end-title">Your list did not load.</h2><p class="today-end-next">Curio did not answer. Reload this page to try again.</p></footer>
+</div>
+<template id="saved-row"><li class="today-item curio-saved"><div class="curio-saved-text"><h3 class="today-row-title"><a data-at="title" ${OUT}></a></h3><p class="today-meta"><span data-at="source"></span><span data-at="length"></span><a data-at="day">Summary</a></p></div>${saveButton(null)}</li></template>`;
+
 // Pure: editions in, files out. Keys are paths inside site/. An edition whose date is not YYYY-MM-DD is skipped, since the date becomes a folder name.
 export function renderPages(all: Edition[], trouble: LastRun | null = null): Record<string, string> {
   const editions = all.filter((e) => DATE.test(e.date)).sort((a, b) => b.date.localeCompare(a.date));
@@ -215,6 +236,7 @@ export function renderPages(all: Edition[], trouble: LastRun | null = null): Rec
     ),
     "archive/index.html": shell({ title: "Earlier · CurioStack", depth: 1, current: "earlier", built: latest?.builtAt, body: archiveBody(editions) }),
   };
+  files["saved/index.html"] = shell({ title: "Saved · CurioStack", depth: 1, current: "saved", body: SAVED });
   editions.forEach((e, i) => {
     files[`${e.date}/index.html`] = shell({ title: `${dateWords(e.date)} · CurioStack`, depth: 1, current: "", body: editionBody(e, false, near(editions[i + 1]), near(editions[i - 1]), "../") });
   });

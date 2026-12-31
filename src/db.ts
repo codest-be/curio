@@ -24,6 +24,9 @@ create table if not exists picks (
   position integer not null, why text not null, in_short text, takeaways_json text,
   primary key (date, item_id)
 );
+create table if not exists saves (
+  item_id text primary key references items(id), saved_at text not null
+);
 `;
 
 const backupDir = (workspace: string) => join(workspace, ".curio", "backup");
@@ -50,6 +53,7 @@ export function openDb(workspace: string): Database {
   const saved = existsSync(file) ? null : newestBackup(workspace);
   if (saved) throw new UserError(`${file} is gone, and with it your earlier pages`, `Put the last backup back: copy ${saved} to ${file}\nOr start over without it: remove the folder ${backupDir(workspace)}`);
   const db = new Database(file);
+  db.run("pragma busy_timeout = 5000"); // the morning run and a tap on the page can write at the same moment
   db.run("pragma journal_mode = wal");
   db.run("pragma foreign_keys = on");
   for (const statement of SCHEMA.split(";").filter((s) => s.trim())) db.run(statement);

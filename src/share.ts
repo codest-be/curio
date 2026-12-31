@@ -1,9 +1,11 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { userInfo } from "node:os";
 import { join, resolve, sep } from "node:path";
+import { openDb } from "./db.ts";
 import { guardedFetch } from "./net.ts";
 import { run } from "./programs.ts";
 import { installedCurio, MINE, must, refuseForeign, unitArg, unitDir } from "./schedule.ts";
+import { savedItems, setSaved } from "./saved.ts";
 import { UserError } from "./types.ts";
 
 const UNIT = "curio-web.service";
@@ -12,13 +14,33 @@ const TAILNET_PORT = 8443;
 
 export type ServeStatus = { TCP?: Record<string, unknown>; Web?: Record<string, { Handlers?: Record<string, { Proxy?: string }> }>; AllowFunnel?: Record<string, boolean> };
 
-/** The site folder on this machine only. The link is followed on every request, so a new page shows at once. */
+/** The saved list. Only PUT and DELETE change it: a browser never sends those for another website without asking here first, and that is refused. */
+function answerSaved(workspace: string, method: string, id: string | undefined): Response {
+  const headers = { "cache-control": "no-store" };
+  if (!(id === undefined ? ["GET"] : ["PUT", "DELETE"]).includes(method)) return new Response(null, { status: 405 });
+  try {
+    const db = openDb(workspace);
+    try {
+      if (id === undefined) return Response.json(savedItems(db), { headers });
+      return new Response(null, { status: setSaved(db, id, method === "PUT", new Date()) ? 204 : 404, headers });
+    } finally {
+      db.close();
+    }
+  } catch (e) {
+    console.error(`saved list: ${e instanceof Error ? e.message : String(e)}`);
+    return new Response(null, { status: 500 }); // never 404: the page would take that for a server without a list
+  }
+}
+
+/** The site folder and the saved list, on this machine only. The link is followed on every request, so a new page shows at once. */
 export function servePages(workspace: string, port: number) {
   const missing = () => new Response("There is nothing here.", { status: 404 });
   return Bun.serve({
     hostname: "127.0.0.1",
     port,
     fetch(req) {
+      const saved = /^\/api\/saved(?:\/([\w-]+))?$/.exec(new URL(req.url).pathname);
+      if (saved) return answerSaved(workspace, req.method, saved[1]);
       if (req.method !== "GET" && req.method !== "HEAD") return new Response(null, { status: 405 });
       try {
         const path = decodeURIComponent(new URL(req.url).pathname);
@@ -86,6 +108,9 @@ async function asRoot(cmd: string[], say: (text: string) => void) {
 
 const unitFile = () => join(unitDir(), UNIT);
 const portInUnit = () => (existsSync(unitFile()) ? Number(/ serve (\d+) /.exec(readFileSync(unitFile(), "utf8"))?.[1]) || null : null);
+
+/** Where `share on` shows this workspace on this machine, or null. */
+export const localAddress = (workspace: string) => (existsSync(unitFile()) && readFileSync(unitFile(), "utf8").includes(`--dir ${unitArg(workspace)}\n`) ? `${proxyTo(portInUnit()!)}/` : null);
 
 export async function lingers(): Promise<boolean> {
   return (await run(["loginctl", "show-user", String(userInfo().uid), "--property=Linger", "--value"])).out === "yes";

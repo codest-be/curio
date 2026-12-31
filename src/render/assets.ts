@@ -1,5 +1,6 @@
 import components from "../../look/components.css" with { type: "text" };
 import pages from "../../look/pages.css" with { type: "text" };
+import savedJs from "../../look/saved.js" with { type: "text" };
 import tokens from "../../look/tokens.css" with { type: "text" };
 import hanken from "../../look/fonts/hanken-grotesk-latin.woff2" with { type: "file" };
 import londrina from "../../look/fonts/londrina-solid-latin.woff2" with { type: "file" };
@@ -13,6 +14,8 @@ const all = `${tokens}\n@media (prefers-color-scheme: dark) { :root:not([data-th
 
 /** Goes inside every page, so a page can never arrive without it. Only the fonts are files. */
 export const css = (root: string) => all.replaceAll("./fonts/", `${root}assets/fonts/`);
+
+export const script: string = savedJs;
 
 export const fonts: Record<string, string> = {
   "piazzolla-latin.woff2": piazzolla,
