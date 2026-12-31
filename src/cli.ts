@@ -4,7 +4,7 @@ import { join } from "node:path";
 import pkg from "../package.json";
 import { asUserError } from "./trouble.ts";
 import { UserError, type FetchReport, type Verdict } from "./types.ts";
-import { clean, workflow } from "./workflow.ts";
+import { bare, clean, workflow } from "./workflow.ts";
 
 class Busy extends UserError {}
 class Usage extends UserError {}
@@ -165,7 +165,7 @@ async function buildDay(p: Parsed, ws: string) {
         const current = new Set(sources.map((s) => s.url));
         const items = candidates(db, now, current, p.fresh);
         if (!items.length && report.fetched + report.unchanged === 0) {
-          const why = [...report.failed.map((f) => `${f.name}: ${f.reason}`), ...report.skipped.map((f) => `${f.url}: ${f.reason}`)];
+          const why = [...report.failed.map((f) => `${f.name}: ${f.reason}`), ...report.skipped.map((f) => `${bare(f.url)}: ${f.reason}`)];
           throw new UserError("No source answered, so nothing was picked", `Fix or wait for the sources below, then run curio up again.\n${why.map((w) => `  ${clean(w, 160)}`).join("\n")}`);
         }
         const verdicts = rank(items, rules, now);
@@ -217,8 +217,8 @@ async function buildDay(p: Parsed, ws: string) {
   if (p.json) return show({ date, picks: edition?.picks.map((k) => ({ id: k.item.id, title: clean(k.item.title), source: clean(k.item.sourceName), why: k.why })) ?? [], leftOut: edition?.leftOut ?? 0, writeUps: edition?.writeUps, writeUpNote: edition?.writeUpNote, fetch: report, files: site.files, site: join(ws, "site") });
   if (report) {
     say(`Fetched ${report.fetched + report.unchanged} feeds (${report.unchanged} unchanged): ${report.newItems} new items.`);
-    for (const f of report.failed) say(`  failed: ${clean(f.name)} (${clean(f.url, 120)}): ${clean(f.reason, 120)}`);
-    for (const s of report.skipped) say(`  skipped: ${clean(s.url, 120)}: ${clean(s.reason, 120)}`);
+    for (const f of report.failed) say(`  failed: ${clean(f.name)} (${clean(bare(f.url), 120)}): ${clean(f.reason, 120)}`);
+    for (const s of report.skipped) say(`  skipped: ${clean(bare(s.url), 120)}: ${clean(s.reason, 120)}`);
   } else say("Today was already picked; only missing write-ups were retried.");
   say(`${date}: ${edition?.picks.length ?? 0} picks, ${edition?.leftOut ?? 0} left out. Write-ups: ${edition?.writeUps}${edition?.writeUpNote ? ` (${clean(edition.writeUpNote, 120)})` : ""}.`);
   say(`Built ${site.files} files in ${join(ws, "site")}`);

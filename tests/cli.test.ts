@@ -124,3 +124,9 @@ test("doctor runs in a workspace and in none", () => {
   expect(checks.find((c) => c.name === "ANTHROPIC_API_KEY")?.status).toBe("ok");
   expect(curio(["doctor"], temp()).code).toBe(0);
 });
+
+test("an address with a token in it is shown without the token", async () => {
+  const { bare } = await import("../src/workflow.ts");
+  expect(bare("http://user:pw@host.test:8080/private.xml?token=SECRET#x")).toBe("http://host.test:8080/private.xml?…");
+  expect(bare("https://example.com/feed.xml")).toBe("https://example.com/feed.xml");
+});
