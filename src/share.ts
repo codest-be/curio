@@ -35,6 +35,12 @@ function answer(workspace: string, method: string, [, list, id, at]: RegExpExecA
   }
 }
 
+/** A page that a rebound domain name shows in your browser would count as this one. Only this machine, an address, or a tailnet name may ask. */
+const ownName = (host: string | null) => {
+  const name = (host ?? "").replace(/:\d+$/, "");
+  return name.startsWith("[") || !name.includes(".") || /^\d+(\.\d+){3}$/.test(name) || name.endsWith(".ts.net");
+};
+
 /** The site folder, the saved list and the places in episodes, on this machine only. The link is followed on every request, so a new page shows at once. */
 export function servePages(workspace: string, port: number) {
   const missing = () => new Response("There is nothing here.", { status: 404 });
@@ -42,6 +48,7 @@ export function servePages(workspace: string, port: number) {
     hostname: "127.0.0.1",
     port,
     fetch(req) {
+      if (!ownName(req.headers.get("host"))) return new Response("This page answers only on this machine and your tailnet.", { status: 421 });
       const { pathname } = new URL(req.url);
       const asked = /^\/api\/(saved)(?:\/([\w-]+))?$/.exec(pathname) ?? /^\/api\/(progress)(?:\/([\w-]+)\/(\d{1,6}|done))?$/.exec(pathname);
       if (asked) return answer(workspace, req.method, asked);

@@ -25,6 +25,13 @@ const raw = (path: string) =>
     socket.on("data", (d) => (answer += d)).on("close", () => done(answer));
   });
 
+test("refuses a name that is not this machine, an address or a tailnet name, so a rebound domain cannot read the list", async () => {
+  const asked = (host: string) => get("/api/saved", { headers: { host } }).then((r) => r.status);
+  expect(await asked("rebind.evil.example:4107")).toBe(421);
+  expect(await asked("evil.example")).toBe(421);
+  for (const ok of ["127.0.0.1:8097", "localhost:8097", "[::1]:8097", "homeserver", "homeserver.tail1234.ts.net"]) expect(await asked(ok)).toBe(200);
+});
+
 test("serves the page, a folder's page, and the new page once the link moves", async () => {
   expect(await (await get("/")).text()).toBe("one");
   expect((await get("/")).headers.get("content-type")).toContain("text/html");
