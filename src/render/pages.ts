@@ -289,7 +289,7 @@ export const paragraphs = (said: string): string[] => said.match(/\S.{0,399}$|\S
 
 const playerOf = ({ item }: Pick) => {
   const video = item.kind === "video" && safeHref(item.url) ? videoId(item.url) : null;
-  if (video) return h`<button type="button" class="curio-video" data-video="${video}" aria-label="Play ${listTitle(item.title)}">${raw(sourcePlate(item.sourceName))}<span class="cs-button" data-variant="primary">Play video</span></button>`;
+  if (video) return h`<button type="button" class="curio-video" data-video="${video}" aria-label="Play video: ${listTitle(item.title)}">${raw(sourcePlate(item.sourceName))}<span class="cs-button" data-variant="primary">Play video</span></button>`;
   const episode = soundOf(item);
   if (!episode) return "";
   return h`<div class="curio-play"><button type="button" class="cs-button" data-variant="primary" data-play="${episode}">${PLAY}<span>Listen${item.minutes ? h` <span class="today-length">${item.minutes} min</span>` : ""}</span><span>Pause</span></button><noscript><audio controls preload="none" src="${JSON.parse(episode).sound}"></audio></noscript></div>`;
@@ -323,6 +323,7 @@ const PARTS: [Item["kind"], string][] = [["article", "To read"], ["episode", "To
 const SAVED = h`<header class="cs-page-head today-field" data-bare><div class="today-count"><div class="cs-masthead"><p class="cs-eyebrow" id="saved-where">For later</p><h1 class="cs-greeting">Saved</h1></div></div></header>
 <div class="today-list">
   ${PARTS.map(([kind, title]) => h`<section data-kind="${kind}" hidden><h2 class="today-part-title">${title}</h2><ol class="today-rows"></ol></section>`)}
+  <noscript><footer class="today-end"><h2 class="today-end-title">Saved needs scripts.</h2><p class="today-end-next">Turn scripts on for this page to see your list.</p></footer></noscript>
   <footer class="today-end" id="saved-none" hidden><h2 class="today-end-title">Nothing saved yet.</h2><p class="today-end-next">Tap the bookmark next to an article, episode or video to keep it for later.</p></footer>
   <footer class="today-end" id="saved-failed" role="alert" hidden><h2 class="today-end-title">Your list did not load.</h2><p class="today-end-next">Curio did not answer. Reload this page to try again.</p></footer>
 </div>

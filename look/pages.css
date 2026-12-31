@@ -192,3 +192,4 @@ body[data-player] { --player-height: 4.75rem; padding-bottom: var(--foot); }
 .cs-bar :focus-visible { outline-color: var(--frame-ink); outline-offset: -2px; }
 html:has(body[data-player]) { scroll-padding-bottom: 8rem; }
 @media (prefers-reduced-motion: reduce) { .curio-chev { transition: none; } }
+@media (scripting: none) { button[data-save], button[data-play], button[data-video] { display: none; } }
