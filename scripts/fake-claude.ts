@@ -9,5 +9,6 @@ else if (JSON.stringify(args) !== JSON.stringify(FLAGS)) {
   process.exit(1);
 } else {
   const writeUps = [...text.matchAll(/<item id="([^"]+)">/g)].map((m) => ({ id: m[1], in_short: "Told by the stand-in – é ok.", takeaways: [] }));
-  console.log(JSON.stringify({ structured_output: { writeUps } }));
+  const day = { headline: "The stand-in opens the day", throughline: "What ties it together.", groups: [] };
+  console.log(JSON.stringify({ structured_output: { writeUps, day } }));
 }

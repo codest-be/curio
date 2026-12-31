@@ -51,7 +51,7 @@ test("looking does not make a database", async () => {
 test("a morning: fetched, picked, written up, built and backed up", async () => {
   const { code, text } = await curio("up");
   expect([code, text]).toEqual([0, expect.stringContaining("3 picks, 0 left out. Write-ups: ok")]);
-  expect(page()).toContain("Three new Articles");
+  expect(page()).toContain("The stand-in opens the day");
   expect(page()).toContain("Told by the stand-in");
   expect(page()).toContain("The newest of 3 new items");
   expect(readdirSync(join(ws, ".curio", "backup"))).toEqual([expect.stringMatching(/^[a-z]+day\.sqlite$/)]);

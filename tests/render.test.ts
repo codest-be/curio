@@ -9,7 +9,7 @@ import { sourceMark, sourcePlate } from "../src/render/mark";
 import { renderPages } from "../src/render/pages";
 import { renderSite } from "../src/render/site";
 import type { Edition } from "../src/types";
-import { exampleEdition } from "./render-example";
+import { exampleDay, exampleEdition } from "./render-example";
 
 const HOSTILE = `<script>alert(1)</script>"><img src=x onerror=alert(2)>`;
 
@@ -26,6 +26,8 @@ function hostile(): Edition {
   e.writeUpNote = HOSTILE;
   e.failedSources = [{ name: HOSTILE, reason: HOSTILE }];
   e.busySources = [HOSTILE];
+  e.day = { headline: HOSTILE, throughline: HOSTILE, groups: [{ label: HOSTILE, takes: [{ id: e.picks[1]!.item.id, take: HOSTILE }] }] };
+  e.missed = [{ ...e.picks[0]!.item, id: "left" }, { ...e.picks[1]!.item, id: "left-too" }];
   return e;
 }
 
@@ -41,7 +43,16 @@ test("nothing from a feed or a model reaches the page as markup", () => {
     expect(html).not.toContain(`data-save="{"`);
   }
   expect(pages["index.html"]).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
-  expect(pages["index.html"]!.match(/data-save=/g)).toHaveLength(2); // the third has no web address to save
+  expect(pages["index.html"]!.match(/data-save=/g)).toHaveLength(3); // two picks and one that was left out: the others have no web address to save
+});
+
+test("the day opens with its headline, then groups with a take each, the rest, and what was left out", () => {
+  const html = renderPages([exampleDay()])["index.html"]!;
+  const at = (s: string) => (expect(html).toContain(s), html.indexOf(s));
+  const order = ["Old things that refuse", "A ferry two towns", 'id="lead"', "What automation left behind", "Three people who still climb", "Patience, measured", "Also worth a look", "14 more didn’t make your stack", "Who pays when the pier", "Not listed: 11"].map(at);
+  expect(order).toEqual([...order].sort((a, b) => a - b));
+  expect(html).not.toContain("Eight new Picks");
+  expect(html.match(/today-row-title/g)!.length).toBeGreaterThanOrEqual(7 + 3);
 });
 
 test("html template escapes values, quotes and nested lists", () => {
@@ -151,7 +162,7 @@ test("the css and fonts are embedded, light and dark, and every class the pages 
   expect(style).toContain("prefers-color-scheme: dark");
   expect(style.length).toBeLessThan(60_000);
   for (const path of Object.values(fonts)) expect(Bun.file(path).size).toBeGreaterThan(1000);
-  const html = Object.values(renderPages([exampleEdition(), exampleEdition("2026-12-29", 5)])).join("\n");
+  const html = Object.values(renderPages([exampleDay(), exampleEdition("2026-12-29", 5)])).join("\n");
   const used = new Set([...html.matchAll(/class="([^"]+)"/g)].flatMap((m) => m[1]!.split(/\s+/)));
   const unstyled = [...used].filter((c) => !style.includes(`.${c}`));
   expect(unstyled).toEqual([]);

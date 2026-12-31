@@ -181,8 +181,8 @@ async function buildDay(p: Parsed, ws: string) {
         const missing = missingWriteUps(db, date);
         if (missing.length) {
           try {
-            const done = await writeUp(missing);
-            saveWriteUps(db, date, done.writeUps, done.note);
+            const done = await writeUp(missing, loadEdition(db, date)!.picks);
+            saveWriteUps(db, date, done.writeUps, done.note, done.day);
           } catch (e) {
             saveWriteUps(db, date, [], clean(e instanceof Error ? e.message : String(e), 200));
           }

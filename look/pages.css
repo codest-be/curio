@@ -39,13 +39,24 @@ body.curio { min-height: 100dvh; overflow-x: clip; background: var(--sheet); col
 .curio-save svg { width: 1.125rem; height: 1.125rem; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linejoin: round; }
 .curio-save[aria-pressed="true"] svg { fill: currentColor; }
 .curio .curio-save[aria-pressed="true"] { color: var(--text); }
-.curio-saved { display: flex; align-items: center; gap: var(--s3); padding: 0.875rem 0 0.25rem; }
-.curio-saved-text { flex: 1; min-width: 0; }
+.curio-saved, .curio-line { display: flex; align-items: center; gap: var(--s3); padding: 0.875rem 0 0.25rem; }
+.curio-saved-text, .curio-line-text { flex: 1; min-width: 0; }
 .curio-saved:has([aria-pressed="false"]) .curio-saved-text { opacity: 0.5; }
-.curio-saved a:visited { color: var(--text2); }
-.curio-saved .today-row-title a { -webkit-line-clamp: unset; }
+.curio-saved a:visited, .curio-line a:visited { color: var(--text2); }
+.curio-saved .today-row-title a, .curio-line .today-row-title a { -webkit-line-clamp: unset; }
 .curio-saved .today-meta span:empty { display: none; }
 .curio-saved .today-meta a { display: inline-flex; align-items: center; min-height: var(--h-hit); }
+
+.curio .today-field:has(.curio-throughline) .cs-greeting { font: 900 2.25rem / 1.04 var(--font-display); letter-spacing: -0.01em; word-spacing: 0.09em; }
+.curio-throughline { max-width: 44rem; margin-top: var(--s3); color: var(--frame-ink); font: 400 var(--t-18) / 1.55 var(--font-reading); text-wrap: pretty; }
+.curio-take { max-width: 40rem; color: var(--text); font: 400 var(--t-16) / 1.45 var(--font-reading); text-wrap: pretty; }
+.curio-missed { margin: 0.5rem 0 0.375rem; }
+.curio-missed > summary { display: flex; align-items: center; min-height: var(--touch-min); list-style: none; cursor: pointer; color: var(--text2); font-size: 1rem; }
+.curio-missed > summary::-webkit-details-marker { display: none; }
+.curio-missed > summary > span { text-decoration: underline; text-underline-offset: 0.16em; }
+.curio-missed[open] > summary .curio-chev { transform: rotate(180deg); }
+.curio-line { padding-top: 0.25rem; }
+.curio-line .today-row-title { font-size: 1.0625rem; }
 
 .curio-more { max-width: calc(2.5rem + 1.125rem + 40rem); padding: 0 0 1.5rem calc(2.5rem + 1.125rem); }
 .curio-label { margin-bottom: var(--s1); color: var(--text2); font: 600 var(--t-13) / 1.2 var(--font-ui); letter-spacing: 0.06em; text-transform: uppercase; }
@@ -79,6 +90,9 @@ body.curio { min-height: 100dvh; overflow-x: clip; background: var(--sheet); col
   .today-row .today-meta { flex-wrap: wrap; }
   .today-row .today-meta > * { flex: 0 1 auto; white-space: nowrap; }
   .today-row .today-meta > :first-child { white-space: normal; }
+  .curio .today-field:has(.curio-throughline) .cs-greeting { font-size: 1.625rem; }
+  .curio-throughline { font-size: 1.0625rem; }
+  .curio-take { grid-column: 2 / -1; grid-row: 3; padding: 0.25rem 0 0.375rem; }
   .curio-more { padding-left: calc(3.25rem + var(--s3)); padding-right: 0; }
   .today-short { position: static; display: block; grid-column: 1 / -1; grid-row: 3; width: auto; height: auto; margin: var(--s3) 0 0; overflow: visible; clip-path: none; white-space: normal; font-size: 1.0625rem; }
   .today-lead .curio-points { grid-column: 1 / -1; grid-row: 4; }

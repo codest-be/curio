@@ -35,6 +35,9 @@ export type Verdict = {
 
 export type WriteUp = { itemId: string; inShort: string; takeaways: string[] };
 
+/** The summary of the day. The first pick leads the page and is in no group. */
+export type Day = { headline: string; throughline: string; groups: { label: string; takes: { id: string; take: string }[] }[] };
+
 export type WriteUpState = "ok" | "teasers only" | "pending";
 
 export type Pick = { item: Item; position: number; why: string; writeUp: WriteUp | null };
@@ -44,6 +47,8 @@ export type Edition = {
   builtAt: string;
   picks: Pick[];
   leftOut: number;
+  missed: Item[];
+  day: Day | null;
   writeUps: WriteUpState;
   writeUpNote: string | null;
   failedSources: { name: string; reason: string }[];

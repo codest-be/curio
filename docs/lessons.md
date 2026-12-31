@@ -12,7 +12,7 @@ Ranking by a formula and plain-text rules is boring, and that is its value. You 
 
 ## Say what was left out, and why
 
-A page that quietly shows fewer items looks like a broken page. Say how many were left out, and a quiet day says it is quiet. A stale page is worse than a short one, so past 26 hours the page shows a banner.
+A page that quietly shows fewer items looks like a broken page. Say how many were left out and which, and a quiet day says it is quiet. A stale page is worse than a short one, so past 26 hours the page shows a banner.
 
 ## Measure before keeping a smarter ranking
 

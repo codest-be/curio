@@ -1,14 +1,14 @@
 # Curio: design
 
-One command and one Claude skill. Each morning the command fetches your feeds, applies fixed plain-text rules, and builds a static page: at most 12 picks, each with a short write-up and a link to the original. Claude edits your rules, the command applies them, and the only model call is the write-up of the day's picks.
+One command and one Claude skill. Each morning the command fetches your feeds, applies fixed plain-text rules, and builds a static page: at most 12 picks, each with a short write-up and a link to the original. Claude edits your rules, the command applies them, and the only model call is the write-up of the day: its picks and its opening.
 
 ## A day
 1. **Fetch.** Conditional requests with a User-Agent that names Curio, at most 16 MB a feed. A host that answers 429 or 503 rests for 30 minutes, or longer if it asks, and the page names its feeds as not read. When YouTube's feeds are down, the channel's newest videos are read another way ([listen.md](listen.md#youtube-captions)).
 2. **Dedupe.** An item's id is a hash of its canonical address: https, no `www`, no tracking parameters. The same title within 48 hours counts once.
 3. **Rank.** The formula, the per-source limit and the number of picks are in [rules.md](rules.md). `src/rank.ts` holds them, and the golden test asserts exact ids.
-4. **Freeze.** The first `up` of a day stores the picks. A later run only retries missing write-ups, at most three runs a day. `up --fresh` is the only way to pick again.
+4. **Freeze.** The first `up` of a day stores the picks, and the 50 nearest misses. A later run only retries missing write-ups, at most three runs a day. `up --fresh` is the only way to pick again.
 5. **Read.** For the picks only: a feed that carries just a teaser gets its page fetched, and an episode or video its transcript.
-6. **Write up.** One call to `claude` for all picks. If it fails, the page shows the feeds' own teasers and the footer says why.
+6. **Write up.** One call to `claude` for all picks, which also writes the opening of the day. If it fails, the page shows the feeds' own teasers and the footer says why.
 7. **Render.** Plain string templates into a second folder; then the `site` link moves to it in one step, so a page is never half there.
 8. **Listen**, when that is set up ([listen.md](listen.md)). It takes about as long as the episode, so the page is there first. Three hours of sound a day is the most, the shortest episodes first.
 9. **Back up** the database, and write down how the run went. A run that fails builds the page again with the reason on it.
@@ -19,7 +19,11 @@ One command and one Claude skill. Each morning the command fetches your feeds, a
 Settings that belong to the machine, such as a time zone or a key, are in `~/.config/curio/env` with mode 0600, outside the workspace.
 
 ## The page
-A lead, compact rows that open to a summary and takeaways, how many items were left out, and an archive. No full text: you read on the publisher's site. The "Why this?" line is written by code from the rule that fired. A banner says when and why the last run failed. Another appears when the page is older than 26 hours, for when nothing ran at all, so a failure never looks like a quiet day. One small script is for that second banner, the other (`look/saved.js`) for the saved list. The styling is inside every page, so a page never arrives without it; only the fonts are files.
+A headline and a few lines on the day, a lead, compact rows that open to a summary and takeaways, what was left out, and an archive. No full text: you read on the publisher's site. The "Why this?" line is written by code from the rule that fired. A banner says when and why the last run failed. Another appears when the page is older than 26 hours, for when nothing ran at all, so a failure never looks like a quiet day. One small script is for that second banner, the other (`look/saved.js`) for the saved list. The styling is inside every page, so a page never arrives without it; only the fonts are files.
+
+**The opening of the day** comes from the same call as the write-ups: a headline, a throughline, and with six picks or more two to four themes with one line for each pick. The rules still choose the picks and the lead; a theme only sets the order below it, and `curio keep 2` counts in that order. A pick that is not sent whole goes along as its title and a few lines, so the opening covers all of them, and it is written again after listening. Every line is checked like a write-up. A pick the model forgets is under "Also worth a look"; without a usable opening the page is one plain list.
+
+**What was left out** is stored at the freeze, so a later change of the rules does not rewrite it: first the items that were over the cap, then those of a source that had enough. Muted items are counted but not listed.
 
 **Saved** (`/saved/`): a bookmark on every pick keeps it for later, under To read, To listen and To watch. The list is the table `saves` in the database. `curio serve` answers `GET /api/saved`, and `PUT` or `DELETE /api/saved/<id>`: only an id comes in, everything shown comes from `items`, and saying a thing twice changes nothing, so the last tap wins between devices. Those two methods make a browser ask before another website may send them, and the server never agrees. Without that server (a page opened from disk, or plain files: a 404) the list stays in `localStorage`. Any other failure is said, never shown as an empty list or a saved item. An item taken off stays on the page until the next visit, so a slip can be undone.
 

@@ -7,6 +7,8 @@ What changed for the person who uses Curio, newest first. The section of a versi
 The first release. Curio turns the feeds you follow into one page a day.
 
 - **One page a day.** At most 12 picks from your blogs, newsletters, podcasts and YouTube channels. Each has a short summary, takeaways and a link to the original.
+- **The day in short.** The page opens with a headline and a few lines on what ties the day together. The picks are grouped by theme, each with one line on why to open it, so you can choose in half a minute.
+- **What missed your stack.** At the end of the page you can open the list of what was left out, the nearest misses first, and save one for later.
 - **Set up by you or by your agent.** `curio setup` asks what you like and makes the first page. The README has a text to paste into your agent, which then does it with you.
 - **You decide what is on it.** Two plain text files hold your feeds and your rules. Tell Claude "no more crypto", and it shows you the line before it writes it. `curio explain` says why something was picked or left out, and "keep the second one" puts a pick in a list of your own.
 - **Saved for later.** A bookmark on every pick puts it on the Saved page, under what to read, listen to and watch. Your phone and laptop show the same list when both open the shared page.

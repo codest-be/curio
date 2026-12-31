@@ -4,14 +4,14 @@ Curio turns the feeds you follow into one page a day: at most 12 picks, each wit
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/today-dark.png">
-  <img src="docs/images/today.png" alt="A Curio page: the date, a lead story with a summary and takeaways, and compact rows below it. The stories are made up.">
+  <img src="docs/images/today.png" alt="A Curio page: the date, a headline and a few lines on the day, a lead story with a summary and takeaways, and rows grouped by theme below it. The stories are made up.">
 </picture>
 
 This repository is private for now and has no release yet. The code is [MIT](LICENSE); the three fonts keep their own licence, next to them in `look/fonts`.
 
 ## A day with it
 
-At 06:30, or when your laptop wakes up, your own machine runs `curio up`. It fetches your feeds, drops what you muted, ranks the rest with one fixed formula, and asks Claude once for short write-ups of the picks. Then it builds a static page and swaps it in. You open it, on the laptop or on your phone over Tailscale, and read "Six new Picks · 4 to read, 2 to hear", a lead and compact rows. Each row opens to a short summary and takeaways, a "Why this?" line, and a link to the publisher's page. No time now? Tap its bookmark, and it waits under Saved on all your devices, sorted into what to read, listen to and watch. At the end it says how many items were left out.
+At 06:30, or when your laptop wakes up, your own machine runs `curio up`. It fetches your feeds, drops what you muted, ranks the rest with one fixed formula, and asks Claude once for short write-ups of the picks and an opening for the day. Then it builds a static page and swaps it in. You open it, on the laptop or on your phone over Tailscale, and read a headline and a few lines on what ties the day together, a lead, and compact rows grouped by theme, each with one line on why to open it. Each row opens to a short summary and takeaways, a "Why this?" line, and a link to the publisher's page. No time now? Tap its bookmark, and it waits under Saved on all your devices, sorted into what to read, listen to and watch. At the end, "14 more didn’t make your stack" opens to a list of them, the nearest misses first.
 
 To change what you get, tell Claude "no more crypto". It shows you the line it wants to add to `rules.txt`, writes it after you agree, and checks the effect with `curio explain`. If Claude is down, the page is still built from the feeds' own teasers and the footer says "pending (reason)", and "teasers only" after three tries. If a whole morning fails, the page says when and why.
 
@@ -131,7 +131,7 @@ The installer may have added a line with `.local/bin` to your shell's start file
 
 ## How it stays cheap and private
 
-- **One model call a day**, and a second one if something listens to podcasts for you. Only the write-up of the day's picks reaches Claude: their titles and up to 6,000 characters, spread over the whole text, or what was said in an episode or video, at most 12 items. Fetching, deduping, ranking and the page are plain code. See [docs/lessons.md](docs/lessons.md) for why. A failed call is tried once more, on at most three runs a day, and `up --fresh` makes a new call because it has new picks.
+- **One model call a day**, and a second one if something listens to podcasts for you. Only the write-up of the day's picks reaches Claude: their titles and up to 6,000 characters, spread over the whole text, or what was said in an episode or video, at most 12 items. The same call writes the opening of the day and the themes; which picks are on the page, and which one leads it, is up to the rules. Fetching, deduping, ranking and the page are plain code. See [docs/lessons.md](docs/lessons.md) for why. A failed call is tried once more, on at most three runs a day, and `up --fresh` makes a new call because it has new picks.
 - **Your Claude sign-in.** The call goes through the `claude` on your machine, so it uses your subscription. If `ANTHROPIC_API_KEY` is set, `claude` uses that. Curio never prints or stores a key.
 - **No tools for the model.** The call has no tools, no settings and no workspace files, and runs in an empty temporary folder. Its answer is checked, and a bad one falls back to the teaser. Text from feeds is treated as data everywhere.
 - **Careful fetching.** A named User-Agent, conditional requests, size limits, rests for busy hosts, and a guard that refuses private addresses unless you allow one by name.
@@ -144,8 +144,9 @@ The installer may have added a line with `.local/bin` to your shell's start file
 - You read on the publisher's site. Curio gives you the overview and the links, not the articles.
 - A podcast is summarised only when its feed links to a transcript, and a video only when YouTube has captions ([how Curio gets them](docs/listen.md#youtube-captions)). Otherwise you see the show notes, labelled so, unless you let a transcription service or your own machine listen: [docs/listen.md](docs/listen.md).
 - "Read" is only the browser's visited-link colour, per browser.
-- Saved is one list for all your devices when they open the page that `curio serve` or `curio share` shows. A page opened from disk keeps its own list in that browser, and clearing the browser's data clears it. It holds only items that were picked for a page.
-- Write-ups need a signed-in `claude`. Without one you get teasers.
+- Saved is one list for all your devices when they open the page that `curio serve` or `curio share` shows. A page opened from disk keeps its own list in that browser, and clearing the browser's data clears it. It holds only items that were on a page, as a pick or in the list of what was left out.
+- Write-ups need a signed-in `claude`. Without one you get teasers, in one plain list.
+- Until something has listened to a podcast, the opening of the day knows only its show notes.
 - `keep` writes a line in a text file, no more: it does not change what is picked, and that file is not the Saved list.
 - Not built: search, taste ranking, accounts, notifications.
 - Not proven yet: the install line against a real release, the Claude skill on Windows, a morning run by the schedule, the page on a phone, and the saved list over Tailscale and in Firefox. `curio doctor` helps you find what is missing.

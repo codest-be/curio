@@ -159,3 +159,46 @@ describe("write-ups for items that cannot get one", () => {
     expect(loadEdition(d, "2026-12-30")!.writeUps).toBe("ok");
   });
 });
+
+describe("the summary of the day and what was left out", () => {
+  const now = at("2026-12-30T05:30:00Z");
+  const date = "2026-12-30";
+  const takes = (...ids: string[]) => ids.map((id) => ({ id, take: "Why." }));
+
+  test("groups set the order on the page and keep the lead first; a later run without one keeps the last", () => {
+    const d = db();
+    for (const i of ["a", "b", "c", "d", "e"]) add(d, i, "2026-12-30T05:00:00Z", i, `${i}.example`);
+    freeze(d, date, rank(candidates(d, now), rules, now), now);
+    const picks = () => loadEdition(d, date)!.picks.map((p) => `${p.position}${p.item.id}`);
+    expect(picks()).toEqual(["1a", "2b", "3c"]);
+    const day = { headline: "H", throughline: "T", groups: [{ label: "L", takes: takes("c") }] };
+    saveWriteUps(d, date, [], null, day);
+    expect(picks()).toEqual(["1a", "2c", "3b"]);
+    saveWriteUps(d, date, [], "timed out");
+    expect(loadEdition(d, date)!.day).toEqual(day);
+  });
+
+  test("what missed the page: the nearest first, never a muted one, and gone after a re-pick", () => {
+    const d = db();
+    const strict = parseRules("cap: 1\nmute: crypto\n", "r");
+    for (const i of ["a", "b", "c"]) add(d, i, "2026-12-30T05:00:00Z", i, "busy.example");
+    add(d, "other", "2026-12-30T04:00:00Z", "other", "other.example");
+    add(d, "coin", "2026-12-30T05:00:00Z", "crypto again");
+    freeze(d, date, rank(candidates(d, now), strict, now), now);
+    const e = loadEdition(d, date)!;
+    expect(e.missed.map((i) => i.id)).toEqual(["b", "other", "c"]);
+    expect(e.leftOut).toBe(4);
+    freeze(d, date, [], now, true);
+    expect(loadEdition(d, date)!.missed).toEqual([]);
+  });
+
+  test("a database from before opens with its pages as they were", () => {
+    const dir = mkdtempSync(join(tmpdir(), "curio-ed-"));
+    const old = openDb(dir);
+    freeze(old, date, [], now);
+    old.run("alter table editions drop column day_json");
+    old.run("drop table missed");
+    old.close();
+    expect(loadEdition(openDb(dir), date)).toMatchObject({ day: null, missed: [] });
+  });
+});

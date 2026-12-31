@@ -17,12 +17,16 @@ create table if not exists items (
 create index if not exists items_seen on items(first_seen_at);
 create table if not exists editions (
   date text primary key, built_at text not null, left_out integer not null,
-  write_up_runs integer not null default 0, write_up_note text
+  write_up_runs integer not null default 0, write_up_note text, day_json text
 );
 create table if not exists picks (
   date text not null references editions(date), item_id text not null references items(id),
   position integer not null, why text not null, in_short text, takeaways_json text,
   primary key (date, item_id)
+);
+create table if not exists missed (
+  date text not null references editions(date), item_id text not null references items(id),
+  position integer not null, primary key (date, item_id)
 );
 create table if not exists saves (
   item_id text primary key references items(id), saved_at text not null
@@ -57,7 +61,10 @@ export function openDb(workspace: string): Database {
   db.run("pragma journal_mode = wal");
   db.run("pragma foreign_keys = on");
   for (const statement of SCHEMA.split(";").filter((s) => s.trim())) db.run(statement);
-  const have = new Set((db.query("pragma table_info(items)").all() as { name: string }[]).map((c) => c.name));
-  for (const column of ["transcript_url", "audio_url", "transcript", "unheard"]) if (!have.has(column)) db.run(`alter table items add column ${column} text`);
+  const later = { items: ["transcript_url", "audio_url", "transcript", "unheard"], editions: ["day_json"] };
+  for (const [table, columns] of Object.entries(later)) {
+    const have = new Set((db.query(`pragma table_info(${table})`).all() as { name: string }[]).map((c) => c.name));
+    for (const column of columns) if (!have.has(column)) db.run(`alter table ${table} add column ${column} text`);
+  }
   return db;
 }

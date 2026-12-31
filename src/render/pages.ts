@@ -1,12 +1,13 @@
 import { listTitle } from "../../look/titles";
 import { localDate } from "../edition";
 import { asSaved, type Saved } from "../saved";
-import type { Edition, Item, LastRun, Pick } from "../types";
+import type { Day, Edition, Item, LastRun, Pick } from "../types";
 import { css } from "./assets";
 import { h, plain, raw, safeHref } from "./html";
 import { sourceMark, sourcePlate } from "./mark";
 
 type Html = ReturnType<typeof h>;
+type Shown = { item: Item };
 type Near = { date: string; href: string } | null;
 
 const NUMBERS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
@@ -50,14 +51,14 @@ const clock = (iso: string) => {
   return Number.isNaN(d.getTime()) ? iso : `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
 
-const published = (pick: Pick, date: string) => {
+const published = (pick: Shown, date: string) => {
   const d = new Date(pick.item.publishedAt ?? "");
   return Number.isNaN(d.getTime()) || localDate(d) === date ? null : `${d.getDate()} ${MONTHS[d.getMonth()]!.slice(0, 3)}`;
 };
 
-const length = (pick: Pick) => (pick.item.minutes ? `${pick.item.minutes} min` : null);
+const length = (pick: Shown) => (pick.item.minutes ? `${pick.item.minutes} min` : null);
 
-const kindLabel = (pick: Pick) => (pick.item.kind === "episode" ? "Episode" : pick.item.kind === "video" ? "Video" : null);
+const kindLabel = (pick: Shown) => (pick.item.kind === "episode" ? "Episode" : pick.item.kind === "video" ? "Video" : null);
 
 // Show notes are not what was said, so an episode or video gets the model's words only when they come from its transcript.
 const wordsOf = ({ item, writeUp }: Pick) => {
@@ -72,7 +73,7 @@ const OUT = raw(`rel="noopener noreferrer"`);
 
 const chevron = (go = false) => h`<svg class="curio-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="${go ? "M4 2l4 4-4 4" : "M2 4l4 4 4-4"}"/></svg>`;
 
-const meta = (pick: Pick, date: string, why = false) => {
+const meta = (pick: Shown & { why?: string }, date: string, why = false) => {
   const when = published(pick, date);
   const kind = kindLabel(pick);
   return h`<p class="today-meta"><span>${pick.item.sourceName}</span>${kind ? h`<span class="curio-kind">${kind}</span>` : ""}${length(pick) ? h`<span class="today-when">${length(pick)}</span>` : ""}${when ? h`<span class="today-when">${when}</span>` : ""}</p>${why && pick.why ? h`<p class="today-why"><span>Why this? ${pick.why}</span></p>` : ""}`;
@@ -81,7 +82,7 @@ const meta = (pick: Pick, date: string, why = false) => {
 const saveButton = (saved: Saved | null, label = "") =>
   h`<button type="button" class="cs-button curio-save" data-variant="quiet"${label ? "" : raw(" data-icon-only")} aria-pressed="false" data-save="${JSON.stringify(saved)}" title="Save for later"${saved ? h` aria-label="Save for later: ${saved.title}"` : ""}><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1h7v10L6 8.2 2.5 11z"/></svg>${label}</button>`;
 
-const save = ({ item }: Pick, date: string, label = "") => {
+const save = ({ item }: Shown, date: string | null, label = "") => {
   const saved = asSaved(item, date);
   return saved.url ? saveButton(saved, label) : "";
 };
@@ -105,14 +106,14 @@ const lead = (pick: Pick, date: string) => {
 </article>`;
 };
 
-const row = (pick: Pick, date: string) => {
+const row = (pick: Pick, date: string, take = "") => {
   const { item } = pick;
   const url = safeHref(item.url);
   const words = wordsOf(pick);
   return h`<li class="today-item"><details class="curio-item">
   <summary class="today-row">
     <span class="today-mark"><span class="cs-row-thumb" aria-hidden="true">${raw(sourceMark(item.sourceName))}</span>${length(pick) ? h`<span class="today-mark-length">${length(pick)}</span>` : ""}</span>
-    <div class="today-row-text"><h3 class="today-row-title">${listTitle(item.title)}</h3>${meta(pick, date)}</div>
+    <div class="today-row-text"><h3 class="today-row-title">${listTitle(item.title)}</h3>${meta(pick, date)}${take ? h`<p class="curio-take">${take}</p>` : ""}</div>
     <span class="today-signs">${save(pick, date)}${chevron()}</span>
   </summary>
   <div class="curio-more">
@@ -123,6 +124,34 @@ const row = (pick: Pick, date: string) => {
     ${url ? h`<p class="today-words"><a class="cs-button" data-variant="link" href="${url}" ${OUT}>${act(pick)}</a></p>` : ""}
   </div>
 </details></li>`;
+};
+
+const rows = (picks: Pick[], day: Day | null, date: string) => {
+  const list = (some: Pick[], takes = new Map<string, string>()) => h`<ol class="today-rows">${some.map((p) => row(p, date, takes.get(p.item.id)))}</ol>`;
+  if (!day?.groups.length) return picks.length ? list(picks) : "";
+  const named = new Set(day.groups.flatMap((g) => g.takes.map((t) => t.id)));
+  const rest = picks.filter((p) => !named.has(p.item.id));
+  const part = (title: string, content: Html) => h`<section><h2 class="today-part-title">${title}</h2>${content}</section>`;
+  return h`${day.groups.map(({ label, takes }) => {
+    const said = new Map(takes.map((t) => [t.id, t.take]));
+    return part(label, list(picks.filter((p) => said.has(p.item.id)), said));
+  })}${rest.length ? part("Also worth a look", list(rest)) : ""}`;
+};
+
+const missedRow = (item: Item, date: string) => {
+  const url = safeHref(item.url);
+  return h`<li class="today-item curio-line"><div class="curio-line-text"><h3 class="today-row-title">${url ? h`<a href="${url}" ${OUT}>${listTitle(item.title)}</a>` : listTitle(item.title)}</h3>${meta({ item }, date)}</div>${save({ item }, null)}</li>`;
+};
+
+const missed = ({ leftOut, missed: items, date }: Edition) => {
+  const hint = "Miss something? Tell Claude what you want more of, or ask it why.";
+  if (!items.length) return leftOut > 0 ? h`<p class="today-end-next">${leftOut} more didn’t make your stack. ${hint}</p>` : "";
+  const unlisted = leftOut - items.length;
+  return h`<details class="curio-missed"><summary><span>${leftOut} more didn’t make your stack</span>${chevron()}</summary>
+    <p class="today-end-next">The nearest misses first. ${hint}</p>
+    <ol class="today-rows">${items.map((i) => missedRow(i, date))}</ol>
+    ${unlisted > 0 ? h`<p class="today-end-next">Not listed: ${unlisted}, muted or further down.</p>` : ""}
+  </details>`;
 };
 
 // A static page cannot know the time, so this is the one script: it shows the banner when the build is older than 26 hours.
@@ -174,14 +203,14 @@ const editionBody = (e: Edition, today: boolean, earlier: Near, later: Near, up:
   const quiet = picks.length === 0;
   const failed = e.failedSources.map((s) => `${s.name} (${s.reason})`).join(", ");
   return h`<header class="cs-page-head today-field"${quiet ? raw(" data-bare") : ""}>
-  <div class="today-count"><div class="cs-masthead"><p class="cs-eyebrow">${dateWords(e.date)}${mixOf(picks) ? ` · ${mixOf(picks)}` : ""}</p><h1 class="cs-greeting">${quiet ? (today ? "Today" : "Quiet day") : countTitle(picks, today)}</h1></div></div>
+  <div class="today-count"><div class="cs-masthead"><p class="cs-eyebrow">${dateWords(e.date)}${mixOf(picks) ? ` · ${mixOf(picks)}` : ""}</p><h1 class="cs-greeting">${quiet ? (today ? "Today" : "Quiet day") : (e.day?.headline ?? countTitle(picks, today))}</h1>${e.day ? h`<p class="curio-throughline">${e.day.throughline}</p>` : ""}</div></div>
   ${first ? lead(first, e.date) : ""}
 </header>
 <div class="today-list">
-  ${rest.length ? h`<ol class="today-rows">${rest.map((p) => row(p, e.date))}</ol>` : ""}
+  ${rows(rest, e.day, e.date)}
   <footer class="today-end">
     <h2 class="today-end-title">${quiet ? "Nothing new today." : "That’s your stack."}</h2>
-    ${e.leftOut > 0 ? h`<p class="today-end-next">${e.leftOut} more left out. Miss something? Tell Claude what you want more of, or ask it why.</p>` : ""}
+    ${missed(e)}
     ${failed ? h`<p class="today-end-next">Could not reach: ${failed}.</p>` : ""}
     ${e.busySources.length ? h`<p class="today-end-next">Not read, because the site was too busy: ${e.busySources.join(", ")}. Curio asks again the next morning.</p>` : ""}
     <div class="today-words">

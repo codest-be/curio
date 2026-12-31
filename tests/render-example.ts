@@ -1,4 +1,4 @@
-import type { Edition, Item, Pick } from "../src/types";
+import type { Day, Edition, Item, Pick } from "../src/types";
 
 type Seed = [source: string, title: string, minutes: number | null, kind: Item["kind"], teaser: string, inShort?: string, takeaways?: string[], why?: string];
 
@@ -30,5 +30,22 @@ export function examplePicks(date: string, count: number, writeUps = true): Pick
 }
 
 export function exampleEdition(date = "2026-12-30", count = SEEDS.length, over: Partial<Edition> = {}): Edition {
-  return { date, builtAt: iso(date, "06:31"), picks: examplePicks(date, count), leftOut: 14, writeUps: "ok", writeUpNote: null, failedSources: [], busySources: [], ...over };
+  return { date, builtAt: iso(date, "06:31"), picks: examplePicks(date, count), leftOut: 14, missed: [], day: null, writeUps: "ok", writeUpNote: null, failedSources: [], busySources: [], ...over };
+}
+
+const ids = (date: string, takes: [number, string][]) => takes.map(([i, take]) => ({ id: `${date}-${i}`, take }));
+
+/** The example with the opening of the day, its groups, and what was left out. */
+export function exampleDay(date = "2026-12-30"): Edition {
+  const day: Day = {
+    headline: "Old things that refuse to be switched off",
+    throughline: "A ferry two towns would not give up, a lighthouse people still visit 37 years after it was automated, and streetlights that cost more to run now that they use half the power. Three pieces on what stays behind when something gets modern. Below them, 406 oystercatchers and a dough that needs three days.",
+    groups: [
+      { label: "What automation left behind", takes: ids(date, [[2, "Three people who still climb the tower. Worth it for the wind on the recording alone."], [3, "The lamps halved the bill, the service contract took it back. Read it for the controllers."]]) },
+      { label: "Patience, measured", takes: ids(date, [[1, "Why the cold does the work: two days in the fridge is enough, and less yeast matters more than waiting."], [5, "A winter of counts that follow the tide table better than the weather."], [6, "One second of a coin, slowed down until the wobble makes sense."]]) },
+    ],
+  };
+  const left: [string, string, Item["kind"], number | null][] = [["The Harbour Ledger", "Who pays when the pier needs paint", "article", 4], ["Slow Radio Collective", "Episode 211: A ferry timetable, read aloud", "episode", 38], ["Lumen Quarterly", "A bench, a lamp and forty years of minutes", "article", 6]];
+  const missed = left.map(([sourceName, title, kind, minutes], i): Item => ({ ...examplePicks(date, 1)[0]!.item, id: `${date}-left-${i}`, url: `https://example.org/${date}/left-${i}`, sourceName, title, kind, minutes }));
+  return exampleEdition(date, SEEDS.length, { day, missed });
 }

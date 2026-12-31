@@ -3,7 +3,7 @@ import { listTitle } from "../look/titles.ts";
 import { safeHref } from "./render/html.ts";
 import type { Item } from "./types.ts";
 
-/** What the page needs to show an item under Saved. `date` is the day it was picked, null once `up --fresh` dropped it. */
+/** What the page needs to show an item under Saved. `date` is the day it was picked, null when it was left out, or when `up --fresh` dropped it. */
 export type Saved = { id: string; url: string; title: string; source: string; kind: Item["kind"]; minutes: number | null; date: string | null };
 
 export const asSaved = (item: Pick<Item, "id" | "url" | "title" | "sourceName" | "kind" | "minutes">, date: string | null): Saved => ({
