@@ -2,6 +2,7 @@ import components from "../../look/components.css" with { type: "text" };
 import pages from "../../look/pages.css" with { type: "text" };
 import savedJs from "../../look/saved.js" with { type: "text" };
 import tokens from "../../look/tokens.css" with { type: "text" };
+import icon from "../../look/apple-touch-icon.png" with { type: "file" };
 import hanken from "../../look/fonts/hanken-grotesk-latin.woff2" with { type: "file" };
 import londrina from "../../look/fonts/londrina-solid-latin.woff2" with { type: "file" };
 import piazzollaItalic from "../../look/fonts/piazzolla-latin-italic.woff2" with { type: "file" };
@@ -16,6 +17,9 @@ const all = `${tokens}\n@media (prefers-color-scheme: dark) { :root:not([data-th
 export const css = (root: string) => all.replaceAll("./fonts/", `${root}assets/fonts/`);
 
 export const script: string = savedJs;
+
+/** For the home screen of an iPhone, which takes no SVG. The same owl as the favicon. */
+export const touchIcon: string = icon;
 
 export const fonts: Record<string, string> = {
   "piazzolla-latin.woff2": piazzolla,

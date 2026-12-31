@@ -116,7 +116,7 @@ test("pages: today, each edition, the archive, and a footer with the build state
 test("every link between pages names a file, so the page also works opened from disk", () => {
   const pages = renderPages([exampleEdition("2026-12-30"), exampleEdition("2026-12-29"), exampleEdition("2026-12-28")]);
   for (const [path, html] of Object.entries(pages)) {
-    const links = [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]!).filter((l) => !/^(https?:|data:|#)/.test(l));
+    const links = [...html.matchAll(/<a [^>]*?href="([^"]+)"/g)].map((m) => m[1]!).filter((l) => !/^(https?:|data:|#)/.test(l));
     expect(links.length).toBeGreaterThan(1);
     for (const l of links) expect(Object.keys(pages)).toContain(join(path, "..", l));
   }
@@ -180,7 +180,11 @@ test("renderSite builds site/ with assets, swaps it in, and a second build repla
   for (const p of e.picks) db.run("insert into picks (date, item_id, position, why, in_short, takeaways_json) values (?,?,?,?,?,?)", [e.date, p.item.id, p.position, p.why, p.writeUp?.inShort ?? null, JSON.stringify(p.writeUp?.takeaways ?? [])]);
 
   const first = await renderSite(db, dir);
-  expect(first.files).toBe(4 + 1 + 4);
+  for (const page of ["index.html", "archive/index.html"]) {
+    const icon = /<link rel="apple-touch-icon" href="([^"]+)">/.exec(readFileSync(join(dir, "site", page), "utf8"))![1]!;
+    expect(readFileSync(join(dir, "site", page, "..", icon)).subarray(1, 4).toString()).toBe("PNG");
+  }
+  expect(first.files).toBe(4 + 2 + 4);
   expect(readFileSync(join(dir, "site", "index.html"), "utf8")).toContain("Three new Picks");
   expect(readFileSync(join(dir, "site", "assets", "fonts", "piazzolla-latin.woff2")).length).toBeGreaterThan(1000);
   await renderSite(db, dir);

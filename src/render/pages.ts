@@ -175,6 +175,9 @@ const shell = ({ title, depth, current, body, built, trouble }: Frame) => {
 <meta name="robots" content="noindex">
 <title>${title}</title>
 <link rel="icon" href="${favicon}">
+<link rel="apple-touch-icon" href="${up}assets/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Curio">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <style>${raw(css(up))}</style>
 </head>
 <body class="curio"${built ? h` data-built="${built}"` : ""}>
