@@ -16,6 +16,7 @@ let log: { path: string; inm: string | null }[] = [];
 const words = (n: number, w = "lorem") => Array(n).fill(w).join(" ");
 const page = (inner: string) => `<html><head><title>t</title></head><body><nav>menu</nav><article><h1>Story</h1>${inner}</article></body></html>`;
 const pages: Record<string, string> = {
+  "/deep": `<html><body>${"<div>".repeat(5000)}Brief. ${words(300, "deep")}${"</div>".repeat(5000)}</body></html>`,
   "/full": page(`<p>The garden wakes slowly in spring. ${words(260, "soil")}</p>`),
   "/gate": page(`<p>Just a moment... verify you are human. Enable JavaScript.</p>`),
   "/other": page(`<p>Something entirely different happened here. ${words(260, "other")}</p>`),
@@ -149,6 +150,15 @@ describe("fillTeasers", () => {
     expect(b!.text).toBe("A teaser about gates.");
     expect(c!.text).toBe("A teaser that the page never says.");
     expect(d!.text).toContain("The garden wakes");
+  });
+
+  test("a page nested to keep a run busy for minutes is not read", async () => {
+    const list = await items([{ title: "Deep", path: "/deep", date: "2026-12-29T08:00:00Z", body: "Brief." }]);
+    const start = performance.now();
+    await fillTeasers(db, list);
+    expect(log.some((l) => l.path === "/deep")).toBe(true);
+    expect(list[0]!.text).toBe("Brief.");
+    expect(performance.now() - start).toBeLessThan(3000);
   });
 
   test("a long feed body is left alone and the page is not fetched", async () => {

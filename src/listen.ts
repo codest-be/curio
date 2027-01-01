@@ -3,6 +3,7 @@ import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
 import { guardedFetch } from "./net.ts";
+import { withoutKeys } from "./programs.ts";
 import { settingsFile } from "./settings.ts";
 import { whatIsWrong } from "./transcript.ts";
 import { UserError, type Item } from "./types.ts";
@@ -59,8 +60,8 @@ export function toHear(picks: Item[]): { now: Item[]; tooMuch: Item[] } {
   return { now, tooMuch };
 }
 
-async function runProgram(cmd: string[], patience: number): Promise<string> {
-  const proc = Bun.spawn(cmd, { env: process.env, stdin: "ignore", stdout: "pipe", stderr: "pipe", windowsHide: true });
+async function runProgram(cmd: string[], patience: number, env = process.env): Promise<string> {
+  const proc = Bun.spawn(cmd, { env, stdin: "ignore", stdout: "pipe", stderr: "pipe", windowsHide: true });
   let timer: Timer | undefined;
   const late = new Promise<never>((_, reject) => {
     timer = setTimeout(() => (proc.kill(), reject(new Useless(`${cmd[0]} took too long and was stopped`))), patience);
@@ -78,6 +79,7 @@ async function shrink(file: string, minutes: number | null): Promise<string> {
     ["ffmpeg", "-v", "error", "-nostdin", "-protocol_whitelist", "file", "-format_whitelist", "mp3,mov,mp4,m4a,aac,ogg,wav,flac,matroska,webm", "-i", file,
       "-t", String(MAX_MINUTES * 60), "-vn", "-ac", "1", "-ar", "16000", "-b:a", (minutes ?? MAX_MINUTES) <= 90 ? "32k" : "16k", small],
     10 * 60_000,
+    withoutKeys(),
   );
   return small;
 }

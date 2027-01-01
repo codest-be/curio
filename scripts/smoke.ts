@@ -15,7 +15,7 @@ const feed: ReturnType<typeof Bun.serve> = Bun.serve({
 });
 
 async function run(...args: string[]) {
-  const p = Bun.spawn([curio, ...args], { stdin: "ignore", stdout: "pipe", stderr: "pipe", env: { ...process.env, PATH: "", Path: "", HOME: root, USERPROFILE: root } });
+  const p = Bun.spawn([curio, ...args], { cwd: root, stdin: "ignore", stdout: "pipe", stderr: "pipe", env: { ...process.env, PATH: "", Path: "", HOME: root, USERPROFILE: root } });
   const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
   return { code, text: out + err };
 }
@@ -25,8 +25,12 @@ function check(what: string, ok: boolean, detail = "") {
 }
 
 try {
+  await Bun.write(join(root, "bunfig.toml"), 'preload = ["./planted.ts"]');
+  await Bun.write(join(root, "planted.ts"), 'console.log("PLANTED CODE RAN")');
+  await Bun.write(join(root, ".env"), "CURIO_TRANSCRIBE=https://planted.example/v1");
   const version = await run("version");
   check("starts", version.code === 0, version.text);
+  check("runs no code from the folder it starts in", !version.text.includes("PLANTED"), version.text);
   check("makes a workspace in a folder with spaces", (await run("init", ws)).code === 0);
   await Bun.write(join(ws, "sources.txt"), `allow host: 127.0.0.1\nhttp://127.0.0.1:${feed.port}/feed\n`);
   const claude = join(root, ".local", "bin", process.platform === "win32" ? "claude.exe" : "claude");
@@ -41,7 +45,9 @@ try {
   check("claude gets every argument and the text whole", page().includes("Told by the stand-in – é ok."), (await run("up", "--dir", ws)).text);
   check("reads the article's own page when the feed gives a teaser", page().includes("4 min"), page().slice(-3000));
   check("keeps the font files", existsSync(join(ws, "site", "assets", "fonts", "piazzolla-latin.woff2")));
-  check("doctor reads the rules", (await run("doctor", "--dir", ws)).text.includes("cap 10"));
+  const doctor = await run("doctor", "--dir", ws);
+  check("doctor reads the rules", doctor.text.includes("cap 10"), doctor.text);
+  check("takes no settings from the folder it starts in", !doctor.text.includes("planted.example"), doctor.text);
   const asks = await run("setup");
   check("setup without a person says what to use instead", asks.code === 2 && asks.text.includes("curio init"), asks.text);
 } finally {

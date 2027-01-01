@@ -22,7 +22,8 @@ for (const name of names) {
   const target = TARGETS[name];
   if (!target) throw new Error(`Unknown system "${name}". Known: ${Object.keys(TARGETS).join(", ")}`);
   const file = `curio-${name}${name.startsWith("windows") ? ".exe" : ""}`;
-  await $`bun build --compile --minify --target=${target} src/cli.ts --outfile dist/${file}`.cwd(root).quiet();
+  // Without these two a folder that holds a bunfig.toml or an .env could run code in curio, or change its settings.
+  await $`bun build --compile --no-compile-autoload-bunfig --no-compile-autoload-dotenv --minify --target=${target} src/cli.ts --outfile dist/${file}`.cwd(root).quiet();
   sums += `${new Bun.CryptoHasher("sha256").update(await Bun.file(join(root, "dist", file)).bytes()).digest("hex")}  ${file}\n`;
   console.log(`dist/${file}`);
 }

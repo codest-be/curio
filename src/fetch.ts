@@ -14,6 +14,7 @@ const PER_SOURCE = 50;
 const MIN_REST_MS = 30 * 60_000;
 const MAX_REST_MS = 6 * 3_600_000;
 const MAX_FEED = 16 * 1024 * 1024; // a feed takes about 75 times its size in memory while it is read; the largest real one seen is 13 MB
+const MAX_DEPTH = 200; // and with the cube of this; a page people read has some 30
 const MAX_ELEMENTS = 6000; // Readability gets slower with the square of this, and nothing can interrupt it
 const DAY = 24 * 3_600_000;
 
@@ -150,12 +151,23 @@ const words = (s: string) => s.split(/\s+/).filter(Boolean);
 
 const needsPage = (i: Item) => i.kind === "article" && (words(i.text).length < 200 || CUT_OFF.test(i.text) || BOT_CHECK.test(i.text));
 
+type Node = { children: Iterable<Node> };
+function deeperThan(max: number, root: Node): boolean {
+  let level = [root];
+  for (let depth = 0; level.length; depth++) {
+    if (depth > max) return true;
+    level = level.flatMap((e) => [...e.children]);
+  }
+  return false;
+}
+
 async function pageText(item: Item): Promise<string | null> {
   const res = await guardedFetch(item.url, { maxBytes: 2 * 1024 * 1024, timeoutMs: 15_000, allowPrivate: new URL(item.url).host === allowedHosts.get(item.sourceUrl), headers: { accept: "text/html" } });
   if (res.status !== 200 || !/html/i.test(res.headers.get("content-type") ?? "html")) return null;
   const type = res.headers.get("content-type");
   const charset = /charset/i.test(type ?? "") ? type : /<meta[^>]+charset\s*=\s*["']?[\w.:-]+/i.exec(Buffer.from(res.body.subarray(0, 2048)).toString("latin1"))?.[0];
   const { document } = parseHTML(decodeFeed(res.body, charset));
+  if (!document.documentElement || deeperThan(MAX_DEPTH, document.documentElement as unknown as Node)) return null;
   const text = htmlToText(new Readability(document as never, { maxElemsToParse: MAX_ELEMENTS }).parse()?.textContent ?? "");
   return text;
 }

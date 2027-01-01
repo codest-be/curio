@@ -28,7 +28,7 @@ A headline and a few lines on the day, a lead, compact rows that open to a summa
 
 **The opening of the day** comes from the same call as the write-ups: a headline, a throughline, and with six picks or more two to four themes with one line for each pick. The rules still choose the picks and the lead; a theme only sets the order below it, and `curio keep 2` counts in that order. A pick that is not sent whole goes along as its title and a few lines, so the opening covers all of them, and it is written again after listening. Every line is checked like a write-up. A pick the model forgets is under "Also worth a look"; without a usable opening the page is one plain list.
 
-**What was left out** is stored at the freeze, so a later change of the rules does not rewrite it: first the items that were over the cap, then those of a source that had enough. Muted items are counted but not listed.
+**What was left out** is stored at the freeze, so a later change of the rules does not rewrite it: first the items that were over the cap, then those of a source that had enough. Muted items are counted but not listed. An article or video there opens on its own site; an episode plays in the bar, and its name in the bar leads to the publisher.
 
 **Saved** (`/saved/`): a bookmark on every pick keeps it for later, under To read, To listen and To watch. The list is the table `saves` in the database. `curio serve` answers `GET /api/saved`, and `PUT` or `DELETE /api/saved/<id>`: only an id comes in, everything shown comes from `items`, and saying a thing twice changes nothing, so the last tap wins between devices. Those two methods make a browser ask before another website may send them, and the server never agrees. Without that server (a page opened from disk, or plain files: a 404) the list stays in `localStorage`. Any other failure is said, never shown as an empty list or a saved item. An item taken off stays on the page until the next visit, so a slip can be undone.
 
@@ -41,10 +41,11 @@ Show notes are not what was said. An episode or video without a transcript shows
 
 ## Safety
 - **The model gets no tools.** `claude` runs without tools, settings, MCP servers or session, in an empty temporary folder, with a time limit and a spending limit. One list in `src/writeup.ts` holds the flags, and `curio doctor` checks that the installed `claude` still knows them.
-- **Its answer is checked.** Unknown ids, text that is too long, HTML and addresses are refused, and the item falls back to its teaser.
+- **Its answer is checked.** Unknown ids, text that is too long, HTML, links and email addresses are refused, and the item falls back to its teaser.
 - **The network is guarded.** Every request goes through `guardedFetch`. It refuses private, loopback and tailnet addresses, checks again on each redirect, and connects to the address it checked. `allow host:` in `sources.txt` is the way to follow a feed at home.
 - **Text from outside is data**: in the prompt, on the page and in the terminal.
-- **Keys** are never printed or logged. `curio doctor` only says whether one is set.
+- **The folder you are in has no say.** The built program ignores an `.env` or `bunfig.toml` there, which could otherwise run code or change settings. `scripts/smoke.ts` checks it on every system.
+- **Keys** are never printed or logged, and programs that do not need them, such as the browser or ffmpeg, do not get them. `curio doctor` only says whether one is set.
 - **The page stays private.** `curio share` serves it on 127.0.0.1 and lets `tailscale serve` show it to your own devices. It refuses a port that Tailscale Funnel opens to the internet. There is no public mode, because the page holds publishers' summaries, and publishers reserve rights on AI use and republishing.
 
 ## Left out on purpose

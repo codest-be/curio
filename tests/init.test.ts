@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { openDb } from "../src/db.ts";
+import { run } from "../src/programs.ts";
 import { initWorkspace } from "../src/init.ts";
 import { readRules, readSources, findWorkspace } from "../src/workspace.ts";
 import { UserError } from "../src/types.ts";
@@ -13,6 +15,23 @@ test("init makes a workspace that the parsers accept", () => {
   expect(readSources(dir)).toEqual([]);
   expect(findWorkspace(dir)).toBe(dir);
   expect(readFileSync(join(dir, "CLAUDE.md"), "utf8")).toContain("curio workflow");
+});
+
+test.skipIf(process.platform === "win32")("what a person reads is not for the others on the machine", () => {
+  const dir = join(mkdtempSync(join(tmpdir(), "curio-init-")), "reading");
+  initWorkspace(dir);
+  openDb(dir).close();
+  for (const folder of [dir, join(dir, ".curio")]) expect(statSync(folder).mode & 0o077).toBe(0);
+});
+
+test("a helper program gets no keys", async () => {
+  process.env.PROBE_API_KEY = "secret";
+  try {
+    const { out } = await run([process.execPath, "-e", "console.log(process.env.PROBE_API_KEY ?? 'none', !!process.env.PATH)"]);
+    expect(out).toBe("none true");
+  } finally {
+    delete process.env.PROBE_API_KEY;
+  }
 });
 
 test("init keeps a CLAUDE.md that is already there", () => {
