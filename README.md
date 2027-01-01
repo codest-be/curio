@@ -7,7 +7,7 @@ Curio turns the feeds you follow into one page a day: at most 12 picks, each wit
   <img src="docs/images/today.png" alt="A Curio page: the date, a headline and a few lines on the day, a lead story with a summary and takeaways, and rows grouped by theme below it. The stories are made up.">
 </picture>
 
-This repository is private for now and has no release yet. The code is [MIT](LICENSE); the three fonts keep their own licence, next to them in `look/fonts`.
+There is no release yet, so the install commands below do not work until the first one. The code is [MIT](LICENSE); the three fonts keep their own licence, next to them in `look/fonts`.
 
 ## A day with it
 
@@ -17,7 +17,7 @@ To change what you get, tell Claude "no more crypto". It shows you the line it w
 
 ## Install
 
-Once the repository is public and has a release, there are two ways: let your agent do it, or do it yourself.
+From the first release on, there are two ways: let your agent do it, or do it yourself.
 
 ### With your agent
 
