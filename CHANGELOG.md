@@ -2,6 +2,10 @@
 
 What changed for the person who uses Curio, newest first. The section of a version is its release notes, word for word.
 
+## 0.2.0
+
+- **A video keeps playing while you move through Curio.** Away from its own page it floats in the corner, with a link back and a way to close it. Starting an episode closes the video.
+
 ## 0.1.0
 
 The first release. Curio turns the feeds you follow into one page a day.

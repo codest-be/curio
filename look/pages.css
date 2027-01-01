@@ -160,7 +160,7 @@ body[data-player] { --player-height: 4.75rem; padding-bottom: var(--foot); }
 }
 @media (pointer: coarse) and (min-width: 47.5625em) { .cs-playerbar-scrub input { top: calc(var(--h-hit) / -2); height: var(--h-hit); } }
 
-.cs-totop { position: fixed; right: calc(var(--gutter) + env(safe-area-inset-right)); bottom: calc(var(--s5) + var(--foot)); z-index: 15; display: grid; place-items: center; width: var(--h-hit); height: var(--h-hit); padding: 0; border: 1px solid var(--line); border-radius: 2px; background: var(--sheet); color: var(--text2); cursor: pointer; translate: 0 var(--s3); opacity: 0; visibility: hidden; transition: translate var(--dur-fast) var(--ease-exit), opacity var(--dur-fast) var(--ease-exit), visibility 0s linear var(--dur-fast); }
+.cs-totop { position: fixed; right: calc(var(--gutter) + env(safe-area-inset-right)); bottom: calc(var(--s5) + var(--foot) + var(--float, 0px)); z-index: 15; display: grid; place-items: center; width: var(--h-hit); height: var(--h-hit); padding: 0; border: 1px solid var(--line); border-radius: 2px; background: var(--sheet); color: var(--text2); cursor: pointer; translate: 0 var(--s3); opacity: 0; visibility: hidden; transition: translate var(--dur-fast) var(--ease-exit), opacity var(--dur-fast) var(--ease-exit), visibility 0s linear var(--dur-fast); }
 .cs-totop[data-shown] { translate: 0; opacity: 1; visibility: visible; transition: translate var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease), visibility 0s; }
 .cs-totop svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.7; }
 @media (hover: hover) { .cs-totop:hover { background: var(--deep); color: var(--text); } }
@@ -185,11 +185,29 @@ body[data-player] { --player-height: 4.75rem; padding-bottom: var(--foot); }
 .curio-video { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; padding: 0; border: 0; background: var(--fill); font: inherit; cursor: pointer; overflow: hidden; }
 .curio-video .cs-mark { width: 100%; height: 100%; }
 .curio-video .cs-button { position: absolute; bottom: var(--s4); left: var(--s4); }
+.curio-video:disabled { cursor: default; }
+.curio-video:disabled .cs-button { display: none; }
+
+/* YouTube asks for 200 by 200 pixels at least. */
+.curio-float {
+  --btn: transparent; --btn-ink: var(--water-ink); --ink: var(--water-ink); --sign: var(--water-ink2);
+  position: fixed; z-index: 19; right: calc(var(--s3) + env(safe-area-inset-right)); bottom: calc(var(--s3) + var(--foot)); width: min(356px, 100vw - 2 * var(--s3)); background: var(--water); color: var(--water-ink); box-shadow: var(--card);
+}
+.curio-float[hidden] { display: none; }
+.curio-float :focus-visible { outline-color: var(--water-ink); outline-offset: -2px; }
+.curio-float-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; min-height: var(--h-hit); padding-left: var(--s3); }
+.curio-float iframe { min-height: 200px; }
+.curio-float[data-docked] { position: absolute; z-index: 1; right: auto; bottom: auto; box-shadow: none; }
+.curio-float[data-docked] iframe { height: 100%; min-height: 0; }
+.curio-float[data-docked] .curio-float-head { position: absolute; top: 100%; right: 0; left: 0; background: inherit; }
+.curio-float[data-docked]:has(#video-says:empty) .curio-float-head { display: none; }
+body:has(.curio-float:not([hidden], [data-docked])) { --float: calc(200px + var(--h-hit) + var(--s3)); padding-bottom: calc(var(--foot) + var(--float)); }
 .curio-said p + p { margin-top: var(--s4); }
 .curio-said p:not(.curio-why) { font: 400 var(--t-18) / 1.6 var(--font-reading); overflow-wrap: anywhere; }
 
 /* The bar at the top and the player at the foot must not hide what has focus. */
 .cs-bar :focus-visible { outline-color: var(--frame-ink); outline-offset: -2px; }
 html:has(body[data-player]) { scroll-padding-bottom: 8rem; }
+html:has(.curio-float:not([hidden], [data-docked])) { scroll-padding-bottom: 24rem; }
 @media (prefers-reduced-motion: reduce) { .curio-chev { transition: none; } }
 @media (scripting: none) { button[data-save], button[data-play], button[data-video] { display: none; } }

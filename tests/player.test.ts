@@ -52,6 +52,7 @@ function browser(answer?: (path: string, init: RequestInit) => Promise<Response>
     const handlers: Record<string, unknown> = {};
     const navigator = { mediaSession: { metadata: null as unknown, setActionHandler: (name: string, f: unknown) => void (handlers[name] = f) } };
     const on = new Map<string, (e: object) => void>();
+    Object.assign(document.documentElement, { scrollTop: 0 });
     const audio = document.querySelector("#player audio") as any;
     Object.assign(audio, { currentTime: 0, readyState: 0, duration: NaN, paused: true, ended: false, load: () => {} });
     audio.play = async () => { audio.paused = false; audio.dispatchEvent(new Event("play")); };
@@ -322,6 +323,61 @@ test("YouTube is asked for nothing until the tap", async () => {
   await p.click(p.document.querySelector("button[data-video]"));
   const frame = p.document.querySelector("iframe")!;
   expect(frame.getAttribute("src") ?? frame.src).toStartWith("https://www.youtube-nocookie.com/embed/abcdefghijk?");
+});
+
+test("a video plays on while you move through Curio, in the same frame, until you close it or play an episode", async () => {
+  const own = `item/${video.item.id}.html`;
+  const p = await browser(real).open(own);
+  const el = (id: string) => p.document.getElementById(id)!;
+  const floats = () => !el("video").hasAttribute("hidden") && !el("video").hasAttribute("data-docked");
+  const button = p.document.querySelector("button[data-video]") as any;
+  p.location.hash = "#page"; // "Skip to the page" was used
+  button.getBoundingClientRect = () => ({ top: 200, left: 40, width: 640, height: 360 });
+  await p.click(button);
+  const frame = p.document.querySelector("iframe")!;
+  const address = frame.src;
+  const holder = frame.parentNode;
+  expect([floats(), (el("video") as any).style.top, button.disabled]).toEqual([false, "200px", true]);
+
+  await p.click(p.document.querySelector("nav a[href$='saved/index.html']"));
+  await p.click(p.document.querySelector("nav a[href$='archive/index.html']"));
+  expect([p.location.pathname, floats(), p.left]).toEqual(["/archive/index.html", true, []]);
+  expect(el("video-title").textContent).toBe(video.item.title);
+  expect(el("video-link").getAttribute("href") ?? (el("video-link") as any).href).toBe(`http://curio.test/${own}`);
+
+  const gone = p.document.querySelector("nav a[href$='saved/index.html']")!;
+  gone.setAttribute("href", "../gone.html");
+  await p.click(gone);
+  expect([p.left, el("video-says").textContent]).toEqual([[], "That page did not open. Try again."]);
+
+  await p.back();
+  await p.back();
+  expect([floats(), el("video-says").textContent]).toEqual([false, ""]);
+  expect([...p.document.querySelectorAll("iframe")]).toEqual([frame]);
+  expect([frame.parentNode === holder, frame.src]).toEqual([true, address]); // moved or asked again, it would start over
+
+  await p.click(el("video-close"));
+  expect([p.document.querySelector("iframe"), el("video").hasAttribute("hidden"), button.disabled]).toEqual([null, true, false]);
+
+  await p.click(button);
+  await p.click(p.document.querySelector("nav a[href$='../index.html']"));
+  await p.click(p.document.querySelector("a[data-listen]"));
+  expect([p.document.querySelector("iframe"), el("video").hasAttribute("hidden"), p.audio.paused]).toEqual([null, true, false]);
+});
+
+test("a newer Curio waits until the video is closed", async () => {
+  const before = pages["index.html"]!;
+  const p = await browser(real).open("index.html");
+  await p.click(p.document.querySelector(`main a[href="item/${video.item.id}.html"]`));
+  await p.click(p.document.querySelector("button[data-video]"));
+  await p.back();
+  try {
+    pages["index.html"] = before.replace(/data-look="[^"]*"/, 'data-look="newer"').replace(/data-built="[^"]*"/, 'data-built="2026-12-31T05:30:00.000Z"');
+    await p.view(true);
+    expect([p.left, p.document.querySelectorAll("iframe").length]).toEqual([[], 1]);
+  } finally {
+    pages["index.html"] = before;
+  }
 });
 
 test("the server takes only an item it knows and a sensible place, and no other website can change it", async () => {

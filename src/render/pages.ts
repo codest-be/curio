@@ -181,8 +181,13 @@ const PLAY = h`<svg class="curio-play-mark" viewBox="0 0 24 24" aria-hidden="tru
 
 const skip = (seconds: number) => h`<button type="button" class="cs-button" data-variant="quiet" data-skip="${seconds}" aria-label="${seconds < 0 ? "Back" : "Forward"} 15 seconds"${seconds > 0 ? raw(" data-roomy") : ""}>${seconds < 0 ? "−" : "+"}15</button>`;
 
-// Empty until an episode plays: look/player.js fills it, and keeps it while the page above it changes.
-const PLAYER = h`<section class="cs-playerbar" id="player" aria-label="Player" hidden>
+const closeButton = (id: string, label: string) => h`<button type="button" class="cs-button" data-variant="quiet" data-icon-only id="${id}" aria-label="${label}"><svg class="curio-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>`;
+
+// Empty until an episode or video plays: look/player.js fills them, and keeps them while the page above changes.
+const PLAYER = h`<section class="curio-float" id="video" aria-label="Video" hidden>
+  <div class="curio-float-head"><a class="cs-playerbar-now" id="video-link"><span class="cs-playerbar-title" id="video-title"></span><span class="cs-playerbar-source" id="video-says" role="status"></span></a>${closeButton("video-close", "Close the video")}</div>
+</section>
+<section class="cs-playerbar" id="player" aria-label="Player" hidden>
   <audio preload="none"></audio>
   <div class="cs-playerbar-line" aria-hidden="true"></div>
   <div class="cs-playerbar-inner">
@@ -190,7 +195,7 @@ const PLAYER = h`<section class="cs-playerbar" id="player" aria-label="Player" h
     <div class="cs-playerbar-controls" role="group" aria-label="Playback">${skip(-15)}<button type="button" class="cs-button" data-variant="primary" data-icon-only id="player-toggle" aria-label="Play">${PLAY}</button>${skip(15)}</div>
     <div class="cs-playerbar-scrub" data-roomy><span id="player-now" aria-hidden="true"></span><input type="range" id="player-at" min="0" step="1" value="0" aria-label="Position"><span id="player-all" aria-hidden="true"></span></div>
     <label class="cs-playerbar-speed" data-roomy><span class="cs-sr-only">Speed</span><select id="player-rate">${RATES.map((r) => h`<option value="${r}">${r}×</option>`)}</select></label>
-    <button type="button" class="cs-button" data-variant="quiet" data-icon-only id="player-close" aria-label="Close the player"><svg class="curio-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
+    ${closeButton("player-close", "Close the player")}
   </div>
 </section>`;
 
