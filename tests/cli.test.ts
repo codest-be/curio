@@ -78,6 +78,14 @@ test("workflow follows the state of the workspace", () => {
   const ready = curio(["workflow"], dir).out;
   expect(ready).toContain("is built");
   expect(ready).toContain("curio explain");
+  expect(ready).not.toContain("Summaries are missing");
+
+  const again = openDb(dir);
+  for (const [runs, next] of [[1, "run curio up."], [3, "run curio up --fresh."]] as const) {
+    again.run("update editions set write_up_note = 'claude is not signed in', write_up_runs = ?", [runs]);
+    expect(curio(["workflow"], dir).out).toContain(`Summaries are missing (claude is not signed in). Fix that, then ${next}`);
+  }
+  again.close();
 });
 
 test("a typo in rules.txt fails workflow and up with file and line, before any network", () => {

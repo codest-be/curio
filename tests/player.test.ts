@@ -17,6 +17,8 @@ episode.item.audioUrl = "http://sound.example/212.mp3";
 episode.item.transcript = `The wind was loud that night. ${HOSTILE}`;
 episode.writeUp = { itemId: episode.item.id, inShort: "Three visitors to a lighthouse.", takeaways: ["The lamp still turns."] };
 video.item.url = "https://www.youtube.com/watch?v=abcdefghijk";
+const missed = { ...episode.item, id: "left-out", title: "Left out", url: "https://podcasters.example/left-out", audioUrl: "https://sound.example/left.mp3" };
+edition.missed = [missed, { ...missed, id: "no-sound", url: "https://podcasters.example/no-sound", audioUrl: null }];
 const pages = renderPages([edition]);
 const path = `item/${episode.item.id}.html`;
 const page = pages[path]!;
@@ -333,4 +335,16 @@ test("the server takes only an item it knows and a sensible place, and no other 
     expect([...answer.headers.keys()].filter((k) => k.startsWith("access-control"))).toEqual([]);
   }
   expect(await places()).toEqual(before);
+});
+
+test("an episode that was left out plays here too, and only its name in the bar goes to the publisher", async () => {
+  const p = await browser(real).open("index.html");
+  const link = p.document.querySelector(`.curio-missed a[href="${missed.url}"]`);
+  expect(await p.click(link, { metaKey: true })).toBe(false); // a new tab is still the browser's
+  expect(await p.click(link)).toBe(true);
+  expect([p.location.pathname, p.audio.paused, p.audio.getAttribute("src")]).toEqual(["/index.html", false, missed.audioUrl]);
+  expect(p.document.getElementById("player-link")!.getAttribute("href")).toBe(missed.url);
+  expect(await p.click(link)).toBe(true);
+  expect(p.audio.paused).toBe(true);
+  expect(await p.click(p.document.querySelector('.curio-missed a[href$="no-sound"]'))).toBe(false);
 });

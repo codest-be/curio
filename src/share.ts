@@ -3,7 +3,7 @@ import { userInfo } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { openDb } from "./db.ts";
 import { guardedFetch } from "./net.ts";
-import { run } from "./programs.ts";
+import { run, withoutKeys } from "./programs.ts";
 import { installedCurio, MINE, must, refuseForeign, unitArg, unitDir } from "./schedule.ts";
 import { heard, setHeard } from "./progress.ts";
 import { savedItems, setSaved } from "./saved.ts";
@@ -113,7 +113,7 @@ function freeLocalPort(): number {
 async function asRoot(cmd: string[], say: (text: string) => void) {
   const full = process.getuid?.() === 0 ? cmd : ["sudo", ...cmd];
   say(`  ${full.join(" ")}`);
-  const code = await Bun.spawn(full, { stdin: "inherit", stdout: "inherit", stderr: "inherit" }).exited.catch(() => 1);
+  const code = await Bun.spawn(full, { env: withoutKeys(), stdin: "inherit", stdout: "inherit", stderr: "inherit" }).exited.catch(() => 1);
   if (code !== 0) throw new UserError(`That did not work: ${full.join(" ")}`, "Run it yourself, then do this step again.");
 }
 

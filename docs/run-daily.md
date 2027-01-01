@@ -49,7 +49,11 @@ rsync -a --exclude '.site-*' --exclude site you@server:curio/ ~/backups/curio/
 
 `curio share on` runs a small server on the machine itself (`curio-web.service`, `127.0.0.1` only) and lets `tailscale serve` show that to your own devices. It takes a port that Tailscale does not use yet, from 8443 up, and shows the `sudo` command before running it. The first time, Tailscale may ask you to turn on HTTPS for your tailnet; it prints the link.
 
-The saved list lives there too, so your phone and laptop show the same one when both open that address. After you replace the `curio` program, run `systemctl --user restart curio-web` (or `curio share on` again), or the old one keeps answering.
+**Put it on your home screen.** Open that address on your phone. On an iPhone, in Safari: Share > Add to Home Screen. On Android, in Chrome: the menu > Add to Home screen. The icon opens like an app, always on today's page, and a page you left open changes to the new day when you come back to it.
+
+If the icon keeps showing the same old day, it was added from that day's page by an older Curio. Remove it, and add it again from the address without a date.
+
+The saved list lives there too, so your phone and laptop show the same one when both open that address. The installer restarts this server when you update. If you replace the program yourself, run `systemctl --user restart curio-web`, or the old one keeps answering.
 
 This is `serve`, not `funnel`. Do not use `funnel`: it would put the page on the public internet. Curio has no public mode on purpose: the page holds publishers' summaries and links, and publishers reserve rights on AI use and republishing.
 

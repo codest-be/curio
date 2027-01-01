@@ -1,4 +1,4 @@
-# Installs curio on Windows, then starts its setup. No administrator needed.
+# Installs curio on Windows, then starts its setup. Run it again to update. No administrator needed.
 #   irm https://raw.githubusercontent.com/codest-be/curio/main/install.ps1 | iex
 # Environment: CURIO_REPO=owner/curio  INSTALL_DIR  CURIO_VERSION=v0.1.0 (skip the lookup)
 #              CURIO_DOWNLOAD_BASE=<folder or URL holding the files> (for testing from disk)
@@ -41,6 +41,7 @@
 
     New-Item -ItemType Directory -Force $dir | Out-Null
     $target = Join-Path $dir 'curio.exe'
+    $update = Test-Path -LiteralPath $target
     try { Move-Item -Force -LiteralPath (Join-Path $staging $asset) $target }
     catch { throw "Could not replace $target. If curio is running, wait until it is done and try again. ($_)" }
     Write-Host "==> Installed $target"
@@ -54,6 +55,19 @@
     Write-Host "==> Added $dir to your PATH. New terminals know the word curio."
   }
   $env:Path = "$dir;$env:Path"
+
+  if ($update) {
+    if (Get-Command claude -ErrorAction SilentlyContinue) {
+      Write-Host '==> Updating the Claude skill'
+      $ErrorActionPreference = 'Continue'   # a line on stderr is no reason to stop
+      claude plugin marketplace update curio
+      claude plugin update curio@curio
+      if ($LASTEXITCODE) { Write-Host "The Claude skill is not updated. To add it: claude plugin marketplace add $repo, then claude plugin install curio@curio" }
+    }
+    Write-Host '==> Updated. Your folder is as it was, and the next page is made by the new version.'
+    Write-Host "Not set up yet, or more sites to add?  $target setup"
+    return
+  }
 
   $skill = $false
   if (Get-Command claude -ErrorAction SilentlyContinue) {

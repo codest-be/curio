@@ -62,7 +62,7 @@ export function lostDatabase(workspace: string): { file: string; saved: string }
 }
 
 export function openDb(workspace: string): Database {
-  mkdirSync(join(workspace, ".curio"), { recursive: true });
+  mkdirSync(join(workspace, ".curio"), { recursive: true, mode: 0o700 }); // what you read is not for the other people on this machine
   const file = join(workspace, ".curio", "db.sqlite");
   const saved = lostDatabase(workspace)?.saved;
   if (saved) throw new UserError(`${file} is gone, and with it your earlier pages`, `Put the last backup back: copy ${saved} to ${file}\nOr start over without it: remove the folder ${backupDir(workspace)}`);

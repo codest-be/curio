@@ -4,7 +4,7 @@ import { UserError } from "./types.ts";
 
 const PAGE_BYTES = 2 * 1024 * 1024; // YouTube names its feed after 886 KB
 const FEED_BYTES = 25 * 1024 * 1024;
-const PATHS = ["/feed", "/feed/", "/rss", "/rss.xml", "/atom.xml", "/feed.xml", "/index.xml", "/feeds/posts/default"];
+const PATHS = ["/feed", "/feed/", "/rss", "/rss.xml", "/atom.xml", "/feed.atom", "/feed.xml", "/index.xml", "/feeds/posts/default"];
 const MAX_LINKED = 6;
 const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
 const BAD = (input: string) => new UserError(`"${input}" is not an address`, "Use a site or feed address such as https://example.com");

@@ -75,6 +75,11 @@ test("a post without feeds leads to the feed its front page names", async () => 
   expect(await find(`${site}/2026/a-post`)).toEqual([{ url: `${site}/all.xml`, title: "All posts" }]);
 });
 
+test("a feed that no page names is found at a usual path", async () => {
+  const site = serve(() => ({ "/": { body: `<a href="/feed.atom">feed</a>` }, "/feed.atom": { body: feed("Essays"), type: xml } }));
+  expect(await find(site)).toEqual([{ url: `${site}/feed.atom`, title: "Essays" }]);
+});
+
 test("a feed link far down a long page is found", async () => {
   const site = serve(() => ({ "/": { body: `<html>${"x".repeat(900_000)}<link rel="alternate" type="application/rss+xml" href="/late.xml"></html>` }, "/late.xml": { body: feed("Late"), type: xml } }));
   expect(await find(`${site}/`)).toEqual([{ url: `${site}/late.xml`, title: "Late" }]);

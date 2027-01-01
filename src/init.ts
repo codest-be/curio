@@ -24,7 +24,7 @@ export function initWorkspace(dir: string): string[] {
   const root = resolve(dir);
   if (existsSync(join(root, "sources.txt")) || existsSync(join(root, "rules.txt")))
     throw new UserError(`${root} is already a workspace`, "Nothing was changed. Pick a new folder, or run `curio workflow` inside this one.");
-  mkdirSync(root, { recursive: true });
+  mkdirSync(root, { recursive: true, mode: 0o700 }); // a private feed has its key in its address
   const missing = Object.keys(FILES).filter((name) => !existsSync(join(root, name)));
   for (const name of missing) writeFileSync(join(root, name), FILES[name]!);
   return missing;

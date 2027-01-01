@@ -12,9 +12,12 @@ export function claudeProgram(): string {
   return existsSync(usual) ? usual : "claude";
 }
 
+/** For a program that has no business with a key: the browser, ffmpeg, systemctl. */
+export const withoutKeys = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => !/_(KEY|TOKEN)$/i.test(name)));
+
 export async function run(cmd: string[]): Promise<{ ok: boolean; out: string; err: string }> {
   try {
-    const p = Bun.spawn(cmd, { env: process.env, stdin: "ignore", stdout: "pipe", stderr: "pipe", windowsHide: true });
+    const p = Bun.spawn(cmd, { env: withoutKeys(), stdin: "ignore", stdout: "pipe", stderr: "pipe", windowsHide: true });
     const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
     return { ok: code === 0, out: out.trim(), err: err.trim() };
   } catch (e) {
