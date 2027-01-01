@@ -51,6 +51,7 @@ expected=$(awk -v f="$ASSET" '$2 == f || $2 == "*" f { print $1 }' "${staging}/S
 [ -n "$expected" ] || fail "SHA256SUMS has no line for ${ASSET}. Nothing was installed."
 if command -v sha256sum >/dev/null; then actual=$(sha256sum "${staging}/${ASSET}" | cut -d' ' -f1); else actual=$(shasum -a 256 "${staging}/${ASSET}" | cut -d' ' -f1); fi
 [ "$actual" = "$expected" ] || fail "Checksum mismatch for ${ASSET} (expected ${expected}, got ${actual}). Nothing was installed."
+info "The checksum is right"
 
 mkdir -p "$INSTALL_DIR"
 target="${INSTALL_DIR}/curio"
