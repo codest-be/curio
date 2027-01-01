@@ -26,6 +26,9 @@ export const player: string = playerJs;
 /** For the home screen of an iPhone, which takes no SVG. The same owl as the favicon. */
 export const touchIcon: string = icon;
 
+/** The home screen icon opens today, whichever page it was added from. */
+export const manifest = JSON.stringify({ name: "Curio", start_url: "../index.html", scope: "../", display: "standalone", icons: [{ src: "apple-touch-icon.png", sizes: "180x180", type: "image/png" }] });
+
 export const fonts: Record<string, string> = {
   "piazzolla-latin.woff2": piazzolla,
   "piazzolla-latin-italic.woff2": piazzollaItalic,

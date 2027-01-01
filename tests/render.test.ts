@@ -184,7 +184,11 @@ test("renderSite builds site/ with assets, swaps it in, and a second build repla
     const icon = /<link rel="apple-touch-icon" href="([^"]+)">/.exec(readFileSync(join(dir, "site", page), "utf8"))![1]!;
     expect(readFileSync(join(dir, "site", page, "..", icon)).subarray(1, 4).toString()).toBe("PNG");
   }
-  expect(first.files).toBe(4 + 1 + 3 + 4); // pages, one episode, scripts and icon, fonts
+  for (const page of ["index.html", `${e.date}/index.html`]) {
+    const manifest = join(dir, "site", page, "..", /<link rel="manifest" href="([^"]+)">/.exec(readFileSync(join(dir, "site", page), "utf8"))![1]!);
+    expect(join(manifest, "..", JSON.parse(readFileSync(manifest, "utf8")).start_url)).toBe(join(dir, "site", "index.html"));
+  }
+  expect(first.files).toBe(4 + 1 + 4 + 4); // pages, one episode, scripts, icon and manifest, fonts
   expect(readFileSync(join(dir, "site", "index.html"), "utf8")).toContain("Three new Picks");
   expect(readFileSync(join(dir, "site", "assets", "fonts", "piazzolla-latin.woff2")).length).toBeGreaterThan(1000);
   await renderSite(db, dir);

@@ -132,6 +132,10 @@ A typo fails with the file, the line, and the valid forms. Words match whole wor
 
 **When something fails**, the page says when and why, and `curio doctor` says what to do. If Claude is down, the page is still built from the feeds' own teasers, and the summaries are tried again later.
 
+**To read it like an app on your phone**, open the address that `curio share on` prints and add it to your home screen ([how](docs/run-daily.md#a-linux-machine-that-is-always-on)). The icon always opens today.
+
+**To ask about it**, open Claude Code in your Curio folder: "what did this week's picks say about databases?" It reads the pages that are there. For an article that is the summary, not the full text.
+
 ## Commands
 
 | Command | What it does |
