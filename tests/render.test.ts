@@ -55,6 +55,20 @@ test("the day opens with its headline, then groups with a take each, the rest, a
   expect(html.match(/today-row-title/g)!.length).toBeGreaterThanOrEqual(7 + 3);
 });
 
+test("an article opens in a new tab, in every list it is in, and an episode or video opens on its own page here", () => {
+  const e = exampleEdition("2026-12-30");
+  const article = e.picks.find((p) => p.item.kind === "article")!.item;
+  e.missed = [{ ...article, id: "left", url: "https://example.org/left" }];
+  const html = renderPages([e])["index.html"]!;
+  const links = [...html.matchAll(/<a [^>]*>/g)].map((m) => m[0]);
+  const to = (url: string) => links.filter((l) => l.includes(`href="${url}"`));
+  expect(to(article.url).length).toBeGreaterThan(1);
+  for (const l of [...to(article.url), ...to("https://example.org/left")]) expect(l).toContain(`target="_blank" rel="noopener noreferrer"`);
+  const inside = links.filter((l) => /href="item\//.test(l));
+  expect(inside.length).toBeGreaterThan(0);
+  for (const l of inside) expect(l).not.toContain("target=");
+});
+
 test("html template escapes values, quotes and nested lists", () => {
   expect(esc(`<a href="x">&'`)).toBe("&lt;a href=&quot;x&quot;&gt;&amp;&#39;");
   expect(h`<p>${"<i>"}${["<b>", h`<u>`]}${null}${false}</p>`.text).toBe("<p>&lt;i&gt;&lt;b&gt;<u></p>");

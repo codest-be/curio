@@ -205,6 +205,7 @@
   });
   audio.addEventListener("timeupdate", () => now && paintTime());
   audio.addEventListener("play", () => {
+    stopVideo();
     say("");
     paint();
   });
@@ -221,7 +222,28 @@
   setInterval(() => audio.paused || keepNow(), EVERY_MS);
 
   // YouTube is asked for nothing until the tap. It refuses to play for a page that does not say where it is.
-  let video = null;
+  // A frame that is moved in the page starts over, so it stays in #video: laid over its button while that is in view, floating when not.
+  const float = $("video");
+  let video = null; // the id of the one that is open; whether it plays, only YouTube knows
+  const quiet = () => audio.paused && !video;
+  const placeVideo = () => {
+    let spot = null;
+    for (const button of document.querySelectorAll("button[data-video]")) {
+      button.disabled = button.dataset.video === video;
+      if (button.disabled) spot = button.getBoundingClientRect();
+    }
+    const middle = spot && spot.top + spot.height / 2;
+    const docked = spot !== null && middle >= 0 && middle <= innerHeight;
+    float.toggleAttribute("data-docked", docked);
+    const px = (n) => (docked ? `${n}px` : "");
+    Object.assign(float.style, { top: px(spot?.top + down()), left: px(spot?.left), width: px(spot?.width), height: px(spot?.height) });
+  };
+  const stopVideo = () => {
+    video = null;
+    float.querySelector("iframe")?.remove();
+    float.hidden = true;
+    placeVideo();
+  };
   const watch = (button) => {
     const frame = document.createElement("iframe");
     frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(button.dataset.video)}?autoplay=1&playsinline=1`;
@@ -230,15 +252,27 @@
     frame.title = button.getAttribute("aria-label");
     frame.className = "curio-video";
     audio.pause();
-    button.replaceWith(frame);
+    stopVideo();
+    video = button.dataset.video;
+    $("video-title").textContent = document.querySelector("main h1").textContent;
+    $("video-link").href = location.href.split("#")[0];
+    $("video-says").textContent = "";
+    float.append(frame);
+    float.hidden = false;
+    placeVideo();
     frame.focus();
-    video = { frame, button };
   };
+  $("video-close").addEventListener("click", () => {
+    stopVideo();
+    $("page").focus({ preventScroll: true });
+  });
+  addEventListener("resize", placeVideo);
 
   // Offered on the way up, so it is not in the way while reading.
   const down = () => document.documentElement.scrollTop;
   let before = 0;
   addEventListener("scroll", () => {
+    if (video) placeVideo();
     if (Math.abs(down() - before) < 4) return;
     $("top").toggleAttribute("data-shown", down() < before && down() > innerHeight / 2);
     before = down();
@@ -266,8 +300,6 @@
     return { parts, title: page.title, built: page.body.dataset.built, check: page.querySelector("script:not([src])")?.textContent, newLook, top: 0 };
   };
   const swap = (page) => {
-    video?.frame.replaceWith(video.button);
-    video = null;
     seen.set(here, { parts: PARTS.map((part) => document.querySelector(part)), title: document.title, built: document.body.dataset.built, top: down() });
     return () => {
       PARTS.forEach((part, i) => document.querySelector(part).replaceWith(page.parts[i]));
@@ -281,6 +313,8 @@
       $("top").removeAttribute("data-shown");
       if (!document.activeElement || document.activeElement === document.body) $("page").focus({ preventScroll: true });
       paint();
+      $("video-says").textContent = "";
+      placeVideo();
       document.dispatchEvent(new Event("curio-page")); // saved.js fills in what is saved
     };
   };
@@ -288,9 +322,10 @@
     const mine = ++asked;
     const page = await fetchPage(url).catch(() => null);
     if (mine !== asked) return;
-    if (!page || (page.newLook && audio.paused)) {
-      if (page || audio.paused) return location.assign(url);
-      return say("That page did not open. Try again."); // going there anyway would stop the sound
+    if (!page || (page.newLook && quiet())) {
+      if (page || quiet()) return location.assign(url);
+      const sorry = "That page did not open. Try again."; // going there anyway would stop the sound
+      return video ? void ($("video-says").textContent = sorry) : say(sorry);
     }
     const show = swap(page);
     history.scrollRestoration = "manual";
@@ -307,7 +342,7 @@
     const at = here;
     const page = await fetchPage(location.href).catch(() => null);
     if (!page || mine !== asked || at !== here || page.built === document.body.dataset.built) return;
-    if (page.newLook && audio.paused) return location.reload();
+    if (page.newLook && quiet()) return location.reload();
     swap(page)();
   };
 

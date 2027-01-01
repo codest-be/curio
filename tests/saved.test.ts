@@ -68,6 +68,7 @@ test("what the phone saves, the laptop shows, and the laptop can take it off aga
   const saved = await laptop.open(pages["saved/index.html"]!);
   for (const kind of ["article", "episode", "video"]) expect(saved.titles(kind)).toEqual([of(kind).title]);
   expect(saved.all('[data-kind="article"] h3 a, [data-kind="episode"] h3 a').map((a) => a.getAttribute("href"))).toEqual([of("article").url, `../item/${of("episode").id}.html`]);
+  expect(saved.all('[data-kind="article"] h3 a, [data-kind="episode"] h3 a').map((a) => a.target)).toEqual(["_blank", ""]); // only the publisher's page opens in a new tab
   expect(saved.document.getElementById("saved-where")!.textContent).toContain("all your devices");
   expect(saved.all('[data-at="day"]')[0].getAttribute("href")).toBe("../2026-12-30/index.html");
   await saved.click(saved.all('[data-kind="video"] button')[0]);
