@@ -171,7 +171,8 @@
   const tellPhone = () => {
     if (!("mediaSession" in navigator)) return;
     navigator.mediaSession.metadata = new MediaMetadata({ title: now.title, artist: now.source, artwork: [{ src: new URL("assets/apple-touch-icon.png", root).href, sizes: "180x180", type: "image/png" }] });
-    const actions = { play: () => audio.paused && toggle(now), pause: () => audio.pause(), seekbackward: () => skip(-15), seekforward: () => skip(15), seekto: (e) => (goTo(e.seekTime), paint()) };
+    const actions = { play: () => audio.paused && toggle(now), pause: () => audio.pause(), seekbackward: () => skip(-10), seekforward: () => skip(10), // the iPhone shows 10 there, whatever a page does
+      seekto: (e) => (goTo(e.seekTime), paint()) };
     for (const [name, act] of Object.entries(actions)) navigator.mediaSession.setActionHandler(name, act);
   };
 
@@ -299,6 +300,17 @@
     show();
   };
 
+  // A phone keeps the app open overnight, so a day's page that comes back in view asks whether there is a newer one.
+  const renew = async () => {
+    if (!document.body.dataset.built || !/^https?:$/.test(location.protocol)) return;
+    const mine = asked;
+    const at = here;
+    const page = await fetchPage(location.href).catch(() => null);
+    if (!page || mine !== asked || at !== here || page.built === document.body.dataset.built) return;
+    if (page.newLook && audio.paused) return location.reload();
+    swap(page)();
+  };
+
   document.addEventListener("click", (e) => {
     const button = e.target.closest("button[data-play], button[data-video]");
     if (button) return button.dataset.play ? toggle(JSON.parse(button.dataset.play)) : watch(button);
@@ -309,7 +321,10 @@
     e.preventDefault();
     const episode = link.dataset.listen && JSON.parse(link.dataset.listen);
     if (episode && (now?.id !== episode.id || audio.paused)) toggle(episode);
-    if (url.href === location.href) return episode ? undefined : scrollTo({ top: 0, behavior: "instant" }); // the browser would not add a place to go back to
+    if (url.href === location.href) { // the browser would not add a place to go back to
+      if (!episode) scrollTo({ top: 0, behavior: "instant" });
+      return renew();
+    }
     open(url.href);
   });
   addEventListener("popstate", async () => {
@@ -326,14 +341,15 @@
 
   document.addEventListener("curio-rows", paint); // saved.js has filled the Saved page
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") refresh();
-    else keepNow();
+    if (document.visibilityState !== "visible") return keepNow();
+    refresh();
+    renew();
   });
   addEventListener("pagehide", () => {
     keepNow();
     history.scrollRestoration = "auto"; // so that coming back from an article finds the same place
   });
-  addEventListener("pageshow", (e) => e.persisted && refresh());
+  addEventListener("pageshow", (e) => e.persisted && (refresh(), renew()));
 
   const last = stored(LAST, null);
   if (/^https:/.test(last?.sound) && last.id) hold(last);

@@ -62,6 +62,8 @@ function browser(answer?: (path: string, init: RequestInit) => Promise<Response>
     class DOMParser { parseFromString = (html: string) => parseHTML(html).document; }
     const world = { document, location, history, localStorage, fetch: fetcher, addEventListener: (type: string, f: (e: object) => void) => on.set(type, f), navigator, MediaMetadata: class { constructor(o: object) { Object.assign(this, o); } }, setInterval: () => {}, scrollTo: ({ top }: { top: number }) => void Object.assign(document.documentElement, { scrollTop: top }), innerHeight: 800, matchMedia: () => ({ matches: false }), DOMParser, Event };
     new Function(...Object.keys(world), player)(...Object.values(world));
+    let inView = true;
+    Object.defineProperty(document, "visibilityState", { get: () => (inView ? "visible" : "hidden") });
     const settle = () => Bun.sleep(40);
     const happens = async (type: string, state = {}) => { Object.assign(audio, state); audio.dispatchEvent(new Event(type)); await settle(); };
     /** Whether Curio took the click, or left it to the browser. */
@@ -76,6 +78,7 @@ function browser(answer?: (path: string, init: RequestInit) => Promise<Response>
       document, audio, happens, click, left, location, navigator, handlers, entries: () => entries.length,
       play: async () => { await click(document.querySelector("button[data-play]")); await happens("loadedmetadata", { readyState: 1, duration: 46 * 60 }); },
       back: async () => { location.href = entries[--at]!.url; on.get("popstate")!({}); await settle(); },
+      view: async (now: boolean) => { inView = now; document.dispatchEvent(new Event("visibilitychange")); await settle(); },
       /** Whether "Back to the top" is offered after scrolling to `y`. */
       scroll: (y: number) => { Object.assign(document.documentElement, { scrollTop: y }); on.get("scroll")!({}); return document.getElementById("top")!.hasAttribute("data-shown"); },
       says: () => document.getElementById("player-place")!.textContent,
@@ -255,6 +258,41 @@ test("coming back to a page does not offer the way back to the top, and a link t
   const before = p.entries();
   await p.click(p.document.querySelector("nav a[href='index.html']"));
   expect(p.entries()).toBe(before);
+});
+
+test("a page left open overnight shows the new day when it comes back in view, or at a tap on Today, and the sound goes on", async () => {
+  const yesterday = pages["index.html"]!;
+  const next = exampleEdition("2026-12-31");
+  next.builtAt = "2026-12-31T05:30:00.000Z";
+  const today = renderPages([next, edition])["index.html"]!;
+  const day = (p: { document: any }) => p.document.body.dataset.built;
+  try {
+    for (const wake of ["view", "tap"]) {
+      pages["index.html"] = yesterday;
+      const p = await browser(real).open("index.html");
+      await p.click(p.document.querySelector("a[data-listen]"));
+      await p.back();
+      p.scroll(1000);
+      await p.view(false);
+      await p.view(true);
+      expect([day(p), p.document.documentElement.scrollTop]).toEqual([edition.builtAt, 1000]); // the same day stays as it was left
+      const main = p.document.querySelector("main");
+      await p.view(false);
+      pages["index.html"] = today;
+      expect(p.document.querySelector("main")).toBe(main);
+      const entries = p.entries();
+      if (wake === "view") await p.view(true);
+      else await p.click(p.document.querySelector("nav a[href='index.html']"));
+      expect([day(p), p.document.documentElement.scrollTop, p.audio.paused, p.left, p.entries()]).toEqual([next.builtAt, 0, false, [], entries]);
+    }
+    pages["index.html"] = yesterday;
+    const p = await browser(real).open("index.html");
+    pages["index.html"] = today.replace(/data-look="[^"]*"/, 'data-look="newer"');
+    await p.view(true);
+    expect(p.left).toEqual(["reload"]); // Curio itself is newer too
+  } finally {
+    pages["index.html"] = yesterday;
+  }
 });
 
 test("after the bar is closed, the lock screen shows and does nothing", async () => {
