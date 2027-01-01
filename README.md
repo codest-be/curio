@@ -203,7 +203,7 @@ bun run check        # types and tests, no network, no model
 bun run dev -- doctor
 ```
 
-Read [docs/design.md](docs/design.md) first. Changing what a rules line means needs a new keyword.
+Read [docs/design.md](docs/design.md) first: it has a [drawing of how it all fits together](docs/design.md#a-day). Changing what a rules line means needs a new keyword.
 
 ## Licence
 

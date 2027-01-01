@@ -3,15 +3,20 @@
 One command and one Claude skill. Each morning the command fetches your feeds, applies fixed plain-text rules, and builds a static page: at most 12 picks, each with a short write-up and a link to the original. Claude edits your rules, the command applies them, and the only model call is the write-up of the day: its picks and its opening.
 
 ## A day
+![The daily run from top to bottom: fetch, dedupe, rank, read, freeze, transcripts, write up, build, listen and back up. Feeds, article pages, transcripts and Claude are on the left; the two text files, the database, the site folder and curio serve on the right, next to your phone and laptop.](images/how-curio-works.drawio.png)
+
+The picture opens in [draw.io](https://www.drawio.com) to edit it.
+
 1. **Fetch.** Conditional requests with a User-Agent that names Curio, at most 16 MB a feed. A host that answers 429 or 503 rests for 30 minutes, or longer if it asks, and the page names its feeds as not read. When YouTube's feeds are down, the channel's newest videos are read another way ([listen.md](listen.md#youtube-captions)).
 2. **Dedupe.** An item's id is a hash of its canonical address: https, no `www`, no tracking parameters. The same title within 48 hours counts once.
 3. **Rank.** The formula, the per-source limit and the number of picks are in [rules.md](rules.md). `src/rank.ts` holds them, and the golden test asserts exact ids.
-4. **Freeze.** The first `up` of a day stores the picks, and the 50 nearest misses. A later run only retries missing write-ups, at most three runs a day. `up --fresh` is the only way to pick again.
-5. **Read.** For the picks only: a feed that carries just a teaser gets its page fetched, and an episode or video its transcript.
-6. **Write up.** One call to `claude` for all picks, which also writes the opening of the day. If it fails, the page shows the feeds' own teasers and the footer says why.
-7. **Render.** Plain string templates into a second folder; then the `site` link moves to it in one step, so a page is never half there.
-8. **Listen**, when that is set up ([listen.md](listen.md)). It takes about as long as the episode, so the page is there first. Three hours of sound a day is the most, the shortest episodes first.
-9. **Back up** the database, and write down how the run went. A run that fails builds the page again with the reason on it.
+4. **Read.** A pick whose feed carries just a teaser gets its page fetched.
+5. **Freeze.** The first `up` of a day stores the picks, and the 50 nearest misses. A later run only retries missing write-ups, at most three runs a day. `up --fresh` is the only way to pick again.
+6. **Transcripts.** For the picks only: an episode or video gets what was said, from its feed or from YouTube.
+7. **Write up.** One call to `claude` for all picks, which also writes the opening of the day. If it fails, the page shows the feeds' own teasers and the footer says why.
+8. **Build.** Plain string templates into a second folder; then the `site` link moves to it in one step, so a page is never half there.
+9. **Listen**, when that is set up ([listen.md](listen.md)). It takes about as long as the episode, so the page is there first. Three hours of sound a day is the most, the shortest episodes first.
+10. **Back up** the database, and write down how the run went. A run that fails builds the page again with the reason on it.
 
 ## The two files a person owns
 `sources.txt` has one feed a line, `rules.txt` one rule a line. Both are parsed strictly: a line that is not valid stops the command with the file, the line number, what it found and what is valid. A person sees every change Claude makes to them as a diff. Everything else in the workspace is made by the command: `.curio`, `.site-a`, `.site-b` and the `site` link. `kept.txt` is a list for the person: `curio keep` adds a line, and nothing reads it to pick.
