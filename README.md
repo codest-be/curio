@@ -159,7 +159,7 @@ Options: `--dir <folder>` for the workspace, `--json` on `find`, `up`, `explain`
 
 ## Update and remove
 
-To update, run the install line again. It replaces the program and leaves your folder alone.
+To update, run the install line again. It replaces the program, updates the Claude skill, restarts the shared page if there is one, and leaves your folder alone. Curio never looks for a new version by itself: on GitHub, choose Watch > Custom > Releases to hear about one.
 
 To remove Curio, in this order:
 

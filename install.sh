@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs curio on Linux or a Mac, then starts its setup.
+# Installs curio on Linux or a Mac, then starts its setup. Run it again to update.
 #   curl -fsSL https://raw.githubusercontent.com/codest-be/curio/main/install.sh | sh
 # Environment: CURIO_REPO=owner/curio  INSTALL_DIR=~/.local/bin  CURIO_VERSION=v0.1.0 (skip the lookup)
 #              CURIO_DOWNLOAD_BASE=<folder or URL holding the files> (for testing from disk)
@@ -56,6 +56,7 @@ info "The checksum is right"
 mkdir -p "$INSTALL_DIR"
 target="${INSTALL_DIR}/curio"
 [ ! -d "$target" ] || fail "${target} is a folder. Move it, or set INSTALL_DIR to install somewhere else."
+update=""; [ ! -e "$target" ] || update=yes
 staged="${INSTALL_DIR}/.curio-new-$$"
 cp "${staging}/${ASSET}" "$staged"
 chmod +x "$staged"
@@ -83,6 +84,19 @@ case ":$PATH:" in
       info "Added ${INSTALL_DIR} to your PATH in ${profile}. New terminals know the word curio."
     fi ;;
 esac
+
+if [ -n "$update" ]; then
+  if command -v claude >/dev/null; then
+    info "Updating the Claude skill"
+    { claude plugin marketplace update curio && claude plugin update curio@curio; } </dev/null || echo "The Claude skill is not updated. To add it: claude plugin marketplace add ${REPO} && claude plugin install curio@curio"
+  fi
+  if systemctl --user is-active --quiet curio-web 2>/dev/null; then
+    systemctl --user restart curio-web && info "Restarted the shared page"
+  fi
+  info "Updated. Your folder is as it was, and the next page is made by the new version."
+  echo "Not set up yet, or more sites to add?  ${target} setup"
+  exit 0
+fi
 
 if command -v claude >/dev/null; then
   info "Adding the Claude skill"

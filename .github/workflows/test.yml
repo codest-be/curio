@@ -59,6 +59,8 @@ jobs:
           $env:CURIO_REPO = 'local/curio'; $env:CURIO_VERSION = 'test'; $env:CURIO_DOWNLOAD_BASE = "$PWD\dist"
           Get-Content -Raw install.ps1 | Invoke-Expression
           $curio = "$HOME\.local\bin\curio.exe"
+          $again = Get-Content -Raw install.ps1 | Invoke-Expression 6>&1 | Out-String
+          if ($again -notmatch 'Updated\.') { Write-Host "The second install is no update: $again"; exit 1 }
           & $curio init reading
           Set-Content reading\sources.txt 'https://github.blog/feed/'
           & $curio schedule on --dir reading

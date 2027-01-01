@@ -14,8 +14,9 @@ function release(binary: string, sums?: string) {
   return dir;
 }
 
-function install(base: string, home: string, system = "Linux") {
+function install(base: string, home: string, system = "Linux", programs: Record<string, string> = {}) {
   const shim = mkdtempSync(join(tmpdir(), "curio-shim-"));
+  for (const [name, script] of Object.entries(programs)) writeFileSync(join(shim, name), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
   writeFileSync(join(shim, "uname"), `#!/bin/sh\n[ "$1" = "-m" ] && echo x86_64 || echo ${system}\n`);
   chmodSync(join(shim, "uname"), 0o755);
   mkdirSync(join(home, "bin"), { recursive: true });
@@ -73,4 +74,25 @@ test("adds the folder to the PATH of zsh once", () => {
   install(base, home);
   install(base, home);
   expect(readFileSync(join(home, ".zshrc"), "utf8").match(/export PATH/g)).toHaveLength(1);
+});
+
+test("a second install is an update: the skill and the shared page follow, and nothing is asked or added again", () => {
+  const home = mkdtempSync(join(tmpdir(), "curio-home-"));
+  const log = join(home, "calls");
+  const calls = () => (existsSync(log) ? readFileSync(log, "utf8") : "");
+  const programs = { claude: `echo "claude $*" >> "${log}"`, systemctl: `echo "systemctl $*" >> "${log}"` };
+  expect(install(release(FAKE), home, "Linux", programs).out).toContain("curio setup");
+  expect(calls()).toBe("claude plugin marketplace add o/curio\nclaude plugin install curio@curio\n");
+  writeFileSync(log, "");
+
+  const next = install(release("#!/bin/sh\necho curio 0.0.1\n"), home, "Linux", programs);
+  expect(next.code).toBe(0);
+  expect(next.out).toContain("Updated.");
+  expect(Bun.spawnSync([join(home, "bin", "curio"), "version"]).stdout.toString()).toBe("curio 0.0.1\n");
+  expect(calls()).toBe("claude plugin marketplace update curio\nclaude plugin update curio@curio\nsystemctl --user is-active --quiet curio-web\nsystemctl --user restart curio-web\n");
+
+  const broken = install(release(FAKE), home, "Linux", { claude: "exit 1", systemctl: "exit 3" }); // no skill, nothing shared
+  expect(broken.code).toBe(0);
+  expect(broken.out).toContain("The Claude skill is not updated");
+  expect(broken.out).not.toContain("Restarted");
 });

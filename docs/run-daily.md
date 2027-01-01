@@ -53,7 +53,7 @@ rsync -a --exclude '.site-*' --exclude site you@server:curio/ ~/backups/curio/
 
 If the icon keeps showing the same old day, it was added from that day's page by an older Curio. Remove it, and add it again from the address without a date.
 
-The saved list lives there too, so your phone and laptop show the same one when both open that address. After you replace the `curio` program, run `systemctl --user restart curio-web` (or `curio share on` again), or the old one keeps answering.
+The saved list lives there too, so your phone and laptop show the same one when both open that address. The installer restarts this server when you update. If you replace the program yourself, run `systemctl --user restart curio-web`, or the old one keeps answering.
 
 This is `serve`, not `funnel`. Do not use `funnel`: it would put the page on the public internet. Curio has no public mode on purpose: the page holds publishers' summaries and links, and publishers reserve rights on AI use and republishing.
 
