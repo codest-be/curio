@@ -52,6 +52,7 @@
         const at = (name) => li.querySelector(`[data-at="${name}"]`);
         at("title").textContent = s.title;
         at("title").href = s.date && s.kind !== "article" ? `../item/${encodeURIComponent(s.id)}.html` : s.url;
+        if (s.listen) at("title").dataset.listen = JSON.stringify(s.listen);
         at("source").textContent = s.source;
         at("length").textContent = s.minutes ? `${s.minutes} min` : "";
         at("heard").dataset.heard = s.id;

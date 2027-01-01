@@ -1,7 +1,6 @@
 import { listTitle } from "../../look/titles";
 import { localDate } from "../edition";
-import { blockedHost } from "../net";
-import { asSaved, type Saved } from "../saved";
+import { asSaved, soundOf, type Saved } from "../saved";
 import { videoId } from "../transcript";
 import type { Day, Edition, Item, LastRun, Pick } from "../types";
 import { css, look } from "./assets";
@@ -78,23 +77,11 @@ const placeOf = (item: Item, up: string) => {
   return href ? { href, out: OUT } : null;
 };
 
-/** What the player needs of an episode; a page on https may not play http. */
-/** A recording on a private address is offered only from the feed's own host, which a person opened with "allow host:". */
-const sameHost = (a: string, b: string) => {
-  try {
-    return new URL(a).host === new URL(b).host;
-  } catch {
-    return false;
-  }
-};
-
-const soundOf = (item: Item) => {
-  const sound = item.kind === "episode" ? safeHref(item.audioUrl ?? "").replace(/^http:/i, "https:") : "";
-  return sound && (!blockedHost(new URL(sound).hostname) || sameHost(sound, item.sourceUrl)) ? JSON.stringify({ id: item.id, title: listTitle(item.title), source: item.sourceName, sound, minutes: item.minutes }) : null;
-};
-
 /** On "Listen" the episode starts, and its page opens. */
-const listen = (item: Item) => (soundOf(item) ? h` data-listen="${soundOf(item)}"` : "");
+const listen = (item: Item, left = false) => {
+  const episode = soundOf(item, left);
+  return episode ? h` data-listen="${JSON.stringify(episode)}"` : "";
+};
 
 const act = ({ item }: Pick) => (item.kind === "episode" ? "Listen" : item.kind === "video" ? "Watch" : "Read on site");
 
@@ -169,7 +156,7 @@ const rows = (picks: Pick[], day: Day | null, date: string, up: string) => {
 
 const missedRow = (item: Item, date: string) => {
   const url = safeHref(item.url);
-  return h`<li class="today-item curio-line"><div class="curio-line-text"><h3 class="today-row-title">${url ? h`<a href="${url}" ${OUT}>${listTitle(item.title)}</a>` : listTitle(item.title)}</h3>${meta({ item }, date)}</div>${save({ item }, null)}</li>`;
+  return h`<li class="today-item curio-line"><div class="curio-line-text"><h3 class="today-row-title">${url ? h`<a href="${url}" ${OUT}${listen(item, true)}>${listTitle(item.title)}</a>` : listTitle(item.title)}</h3>${meta({ item }, date)}</div>${save({ item }, null)}</li>`;
 };
 
 const missed = ({ leftOut, missed: items, date }: Edition) => {
@@ -303,7 +290,7 @@ const playerOf = ({ item }: Pick) => {
   if (video) return h`<button type="button" class="curio-video" data-video="${video}" aria-label="Play video: ${listTitle(item.title)}">${raw(sourcePlate(item.sourceName))}<span class="cs-button" data-variant="primary">Play video</span></button>`;
   const episode = soundOf(item);
   if (!episode) return "";
-  return h`<div class="curio-play"><button type="button" class="cs-button" data-variant="primary" data-play="${episode}">${PLAY}<span>Listen${item.minutes ? h` <span class="today-length">${item.minutes} min</span>` : ""}</span><span>Pause</span></button><noscript><audio controls preload="none" src="${JSON.parse(episode).sound}"></audio></noscript></div>`;
+  return h`<div class="curio-play"><button type="button" class="cs-button" data-variant="primary" data-play="${JSON.stringify(episode)}">${PLAY}<span>Listen${item.minutes ? h` <span class="today-length">${item.minutes} min</span>` : ""}</span><span>Pause</span></button><noscript><audio controls preload="none" src="${episode.sound}"></audio></noscript></div>`;
 };
 
 const itemBody = (pick: Pick, date: string) => {

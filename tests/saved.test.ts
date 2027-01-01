@@ -176,3 +176,15 @@ test("a hostile title is shown as text, and a link that is no web address is not
   expect(document.querySelectorAll("li img, li script, li [onmouseover]")).toHaveLength(0);
   expect(document.querySelector('[data-at="day"]')!.getAttribute("href")).toBe("../..%2F..%2Fetc/index.html");
 });
+
+test("a saved episode that was never picked plays here, with the publisher as its page", async () => {
+  const home = workspace();
+  const db = openDb(home);
+  db.run("update items set audio_url = 'http://sound.example/a.mp3' where id = ?", [of("episode").id]);
+  freeze(db, edition.date, [], new Date("2026-12-30T10:00:00Z"), true);
+  setSaved(db, of("episode").id, true, new Date("2026-12-30T11:00:00Z"));
+  const list = savedItems(db);
+  db.close();
+  const { all } = await browser(async () => Response.json(list)).open(pages["saved/index.html"]!);
+  expect(JSON.parse(all('[data-kind="episode"] h3 a')[0].dataset.listen)).toMatchObject({ id: of("episode").id, sound: "https://sound.example/a.mp3", page: of("episode").url });
+});

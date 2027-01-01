@@ -1,17 +1,39 @@
 import type { Database } from "bun:sqlite";
 import { listTitle } from "../look/titles.ts";
 import { safeHref } from "./render/html.ts";
+import { blockedHost } from "./net.ts";
 import type { Item } from "./types.ts";
 
-/** What the page needs to show an item under Saved. `date` is the day it was picked, null when it was left out, or when `up --fresh` dropped it. */
-export type Saved = { id: string; url: string; title: string; source: string; kind: Item["kind"]; minutes: number | null; date: string | null };
+/** What the player needs of an episode. One that was left out has no page here, so `page` is the publisher's. */
+export type Episode = { id: string; title: string; source: string; sound: string; minutes: number | null; page?: string };
+type Sounding = Pick<Item, "id" | "url" | "title" | "sourceName" | "sourceUrl" | "kind" | "minutes" | "audioUrl">;
 
-export const asSaved = (item: Pick<Item, "id" | "url" | "title" | "sourceName" | "kind" | "minutes">, date: string | null): Saved => ({
-  id: item.id, url: safeHref(item.url), title: listTitle(item.title), source: item.sourceName, kind: item.kind, minutes: item.minutes, date,
-});
+/** A recording on a private address is offered only from the feed's own host, which a person opened with "allow host:". */
+const sameHost = (a: string, b: string) => {
+  try {
+    return new URL(a).host === new URL(b).host;
+  } catch {
+    return false;
+  }
+};
+
+/** A page on https may not play http. */
+export function soundOf(item: Sounding, left = false): Episode | null {
+  const sound = item.kind === "episode" ? safeHref(item.audioUrl ?? "").replace(/^http:/i, "https:") : "";
+  if (!sound || (blockedHost(new URL(sound).hostname) && !sameHost(sound, item.sourceUrl))) return null;
+  return { id: item.id, title: listTitle(item.title), source: item.sourceName, sound, minutes: item.minutes, ...(left && { page: safeHref(item.url) }) };
+}
+
+/** What the page needs to show an item under Saved. `date` is the day it was picked, null when it was left out, or when `up --fresh` dropped it. */
+export type Saved = { id: string; url: string; title: string; source: string; kind: Item["kind"]; minutes: number | null; date: string | null; listen?: Episode };
+
+export const asSaved = (item: Sounding, date: string | null): Saved => {
+  const listen = date ? null : soundOf(item, true);
+  return { id: item.id, url: safeHref(item.url), title: listTitle(item.title), source: item.sourceName, kind: item.kind, minutes: item.minutes, date, ...(listen && { listen }) };
+};
 
 export const savedItems = (db: Database): Saved[] =>
-  (db.query(`select i.id, i.url, i.title, i.source_name as sourceName, i.kind, i.minutes, (select max(date) from picks where item_id = i.id) as date
+  (db.query(`select i.id, i.url, i.title, i.source_name as sourceName, i.source_url as sourceUrl, i.audio_url as audioUrl, i.kind, i.minutes, (select max(date) from picks where item_id = i.id) as date
     from saves s join items i on i.id = s.item_id order by s.saved_at desc, s.rowid desc`).all() as (Item & { date: string | null })[]).map((r) => asSaved(r, r.date));
 
 /** False when there is no such item. Saying it twice changes nothing, so two devices cannot undo each other by accident. */

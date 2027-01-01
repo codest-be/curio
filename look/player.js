@@ -118,7 +118,7 @@
     now = episode;
     resumeAt = keptAt = null;
     $("player-title").textContent = now.title;
-    $("player-link").href = new URL(`item/${encodeURIComponent(now.id)}.html`, root).href;
+    $("player-link").href = now.page || new URL(`item/${encodeURIComponent(now.id)}.html`, root).href; // one that was left out has no page here
     bar.hidden = false;
     document.body.toggleAttribute("data-player", true);
     say("");
@@ -317,9 +317,10 @@
     const link = e.target.closest("a[href]");
     if (!link || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || link.target || !/^https?:$/.test(location.protocol)) return;
     const url = new URL(link.getAttribute("href"), location.href);
+    const episode = link.dataset.listen && JSON.parse(link.dataset.listen);
+    if (episode?.page) return e.preventDefault(), toggle(episode);
     if (!url.href.startsWith(root) || url.hash) return;
     e.preventDefault();
-    const episode = link.dataset.listen && JSON.parse(link.dataset.listen);
     if (episode && (now?.id !== episode.id || audio.paused)) toggle(episode);
     if (url.href === location.href) { // the browser would not add a place to go back to
       if (!episode) scrollTo({ top: 0, behavior: "instant" });
