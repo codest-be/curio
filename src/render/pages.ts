@@ -74,7 +74,7 @@ const isSpoken = (item: Item) => item.kind !== "article" && /^[\w-]+$/.test(item
 const placeOf = (item: Item, up: string) => {
   if (isSpoken(item)) return { href: `${up}item/${item.id}.html`, out: "" };
   const href = safeHref(item.url);
-  return href ? { href, out: OUT } : null;
+  return href ? { href, out: outOf(item) } : null;
 };
 
 /** On "Listen" the episode starts, and its page opens. */
@@ -86,6 +86,8 @@ const listen = (item: Item, left = false) => {
 const act = ({ item }: Pick) => (item.kind === "episode" ? "Listen" : item.kind === "video" ? "Watch" : "Read on site");
 
 const OUT = raw(`rel="noopener noreferrer"`);
+const NEW_TAB = raw(`target="_blank" rel="noopener noreferrer"`);
+const outOf = (item: Item) => (item.kind === "article" ? NEW_TAB : OUT);
 
 const chevron = (go = false) => h`<svg class="curio-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="${go ? "M4 2l4 4-4 4" : "M2 4l4 4 4-4"}"/></svg>`;
 
@@ -156,7 +158,7 @@ const rows = (picks: Pick[], day: Day | null, date: string, up: string) => {
 
 const missedRow = (item: Item, date: string) => {
   const url = safeHref(item.url);
-  return h`<li class="today-item curio-line"><div class="curio-line-text"><h3 class="today-row-title">${url ? h`<a href="${url}" ${OUT}${listen(item, true)}>${listTitle(item.title)}</a>` : listTitle(item.title)}</h3>${meta({ item }, date)}</div>${save({ item }, null)}</li>`;
+  return h`<li class="today-item curio-line"><div class="curio-line-text"><h3 class="today-row-title">${url ? h`<a href="${url}" ${outOf(item)}${listen(item, true)}>${listTitle(item.title)}</a>` : listTitle(item.title)}</h3>${meta({ item }, date)}</div>${save({ item }, null)}</li>`;
 };
 
 const missed = ({ leftOut, missed: items, date }: Edition) => {

@@ -396,6 +396,7 @@ test("the server takes only an item it knows and a sensible place, and no other 
 test("an episode that was left out plays here too, and only its name in the bar goes to the publisher", async () => {
   const p = await browser(real).open("index.html");
   const link = p.document.querySelector(`.curio-missed a[href="${missed.url}"]`);
+  expect(link.hasAttribute("target")).toBe(false); // or the bar could not take the click
   expect(await p.click(link, { metaKey: true })).toBe(false); // a new tab is still the browser's
   expect(await p.click(link)).toBe(true);
   expect([p.location.pathname, p.audio.paused, p.audio.getAttribute("src")]).toEqual(["/index.html", false, missed.audioUrl]);

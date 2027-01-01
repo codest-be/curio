@@ -5,6 +5,7 @@ What changed for the person who uses Curio, newest first. The section of a versi
 ## 0.2.0
 
 - **A video keeps playing while you move through Curio.** Away from its own page it floats in the corner, with a link back and a way to close it. Starting an episode closes the video.
+- **Articles open in a new tab**, so your page, and what plays on it, stays open.
 
 ## 0.1.0
 
