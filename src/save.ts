@@ -152,17 +152,21 @@ export async function save(ws: string, input: string, now: Date, allowPrivate = 
     followed ??= feeds.map((f) => have.get(itemId(f.url))).find((s) => s !== undefined);
     const storedName = (url: string) => (db.query("select name from sources where url = ?").get(url) as { name: string | null } | null)?.name;
     followed ??= sources.find((s) => feeds.some((f) => sameBlog({ url: s.url, name: storedName(s.url) }, { url: f.url, name: f.title })));
+    const ids = new Set((page?.addresses ?? [item!.url]).map(idOf));
+    const isIt = (e: FeedEntry) => ids.has(idOf(e.url)) || sameLink(e.url, page?.addresses ?? [item!.url]);
+    // the person can know a feed that the site does not give away: the one that holds the article is its feed
+    const sameSite = followed || feeds.length ? [] : sources.filter((s) => host(s.url) === host(page?.url ?? item!.url));
+    for (const s of sameSite) if (!followed && (await entries(s.url, allowPrivate || s.allowPrivate)).some(isIt)) followed = s;
     const found = followed ? undefined : feeds[0];
     const feed = followed?.url ?? found?.url;
 
     let entry: FeedEntry | undefined;
     if (!item && page && feed) {
       const listed = await entries(feed, allowPrivate || !!followed?.allowPrivate);
-      const ids = new Set(page.addresses.map(idOf));
       // a feed can link a post by another address than the page's own: then the same title on the same site is it
       entry =
         listed.find((e) => ids.has(idOf(e.url))) ??
-        listed.find((e) => sameLink(e.url, page.addresses)) ??
+        listed.find(isIt) ??
         (page.text ? listed.find((e) => host(e.url) === host(page.url) && plain(e.title) === plain(page.title)) : undefined);
       // an address such as /?p=3 has no path of its own, so nothing can be below it
       const below = path(page.url) ? listed.filter((e) => host(e.url) === host(page.url) && path(e.url).startsWith(`${path(page.url)}/`)) : [];
@@ -198,8 +202,9 @@ export async function save(ws: string, input: string, now: Date, allowPrivate = 
       clean(bare(saved.url), 300),
       line ? `Added to sources.txt: ${line}`
         : feed ? `Already followed: ${clean(bare(feed), 200)}. sources.txt is unchanged.`
+        : sameSite[0] ? `No feed found for this article. From this site you follow ${clean(bare(sameSite[0].url), 200)}. sources.txt is unchanged.`
         : "No feed found, so this blog could not be followed. sources.txt is unchanged.",
-      ...(saved.unread ? ["Curio could not read the page and saved the link."] : []),
+      ...(page && !page.text && saved.unread ? ["Curio could not read the page and saved the link."] : []),
     ];
   } finally {
     db.close();
