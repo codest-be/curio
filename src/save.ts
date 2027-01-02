@@ -3,7 +3,7 @@ import { openDb } from "./db.ts";
 import { findFeeds } from "./discover.ts";
 import { clip, decodeFeed, oneLine, parseFeed, readingMinutes, type FeedEntry } from "./feed.ts";
 import { isBotCheck, readPage } from "./fetch.ts";
-import { blockedHost, guardedFetch } from "./net.ts";
+import { blockedHost, guardedFetch, NetError } from "./net.ts";
 import { setSaved } from "./saved.ts";
 import { addFeeds } from "./setup.ts";
 import { asUserError } from "./trouble.ts";
@@ -12,6 +12,8 @@ import { bare, clean } from "./workflow.ts";
 import { readSources } from "./workspace.ts";
 
 const MIN_WORDS = 50;
+const GONE = [404, 410];
+const NOT_A_TITLE = /just a moment|attention required|access denied|forbidden|captcha|are you (a )?(human|robot)|verify you|security check|checking your browser|^(sign|log) ?in\b|^subscribe\b/i;
 const LOGIN_WORDS = 300;
 const NOT_A_BLOG = /(^|\.)(youtube\.com|youtu\.be|spotify\.com|podcasts\.apple\.com)$/i;
 
@@ -47,21 +49,43 @@ function sameBlog(a: { url: string; name?: string | null }, b: { url: string; na
   return x.site === y.site && x.folder === y.folder && ((x.usual && y.usual) || (!!a.name && a.name === b.name));
 }
 
-async function article(url: string, allowPrivate: boolean) {
+/** The last words of an address, for a page that gives no title. */
+function titleFromAddress(url: string): string {
+  for (const part of new URL(url).pathname.split("/").reverse()) {
+    let name = part;
+    try {
+      name = decodeURIComponent(part);
+    } catch {}
+    name = name.replace(/\.[a-z0-9]{1,5}$/i, "").replace(/-[0-9a-f]{8,}$/i, "").replace(/[-_+\s]+/g, " ").trim();
+    if (/\p{L}/u.test(name)) return name[0]!.toUpperCase() + name.slice(1);
+  }
+  return host(url);
+}
+
+type Page = { url: string; addresses: string[]; title: string; text: string; minutes: number | null };
+
+/** The page at an address. One that cannot be read has no `text`: its link is still worth saving. */
+async function article(url: string, allowPrivate: boolean): Promise<Page> {
   const shown = clean(bare(url), 120);
+  const unread = (title = "", ...also: string[]): Page => {
+    const own = clean(title.replace(/\s+/g, " "), 300);
+    return { url, addresses: [url, ...also], title: own && !NOT_A_TITLE.test(own) ? own : clean(titleFromAddress(url), 300), text: "", minutes: null };
+  };
   let page;
   try {
     page = await readPage(url, allowPrivate);
   } catch (e) {
+    // refused: an address Curio may not open, and one where nothing is
+    const nothingThere = e instanceof UserError || (e instanceof NetError && (e.kind === "blocked" || /cannot resolve|ECONNREFUSED/i.test(e.message)));
+    if (!nothingThere) return unread();
     throw new UserError(`Could not read ${shown}: ${clean(asUserError(e).message, 160)}`, `${NOTHING} Check the address, or try again later.`);
   }
-  if (page.status !== 200) throw new UserError(`${shown} answered HTTP ${page.status}`, `${NOTHING} Check the address; the page may need a login or keep programs out.`);
+  if (GONE.includes(page.status)) throw new UserError(`${shown} answered HTTP ${page.status}`, `${NOTHING} Check the address.`);
+  if (isFrontPage(page.url)) throw new UserError(`${shown} leads to the front page of the site, not to one article`, `${NOTHING} Give the address of one post that anyone can read.`);
   const read = page.article;
-  if (!read) throw new UserError(`${shown} is not a web page Curio can read`, `${NOTHING} Give the address of one blog article.`);
-  if (isBotCheck(read.text)) throw new UserError(`${shown} shows a check for robots, not the article`, `${NOTHING} Curio cannot get past it.`);
+  if (!read) return unread("", page.url);
   const words = wordCount(read.text);
-  if (words < MIN_WORDS || (read.password && words < LOGIN_WORDS) || isFrontPage(page.url))
-    throw new UserError(`No article found at ${shown}: a login wall, or a page that is not an article`, `${NOTHING} Give the address of one post that anyone can read.`);
+  if (isBotCheck(read.text) || words < MIN_WORDS || (read.password && words < LOGIN_WORDS)) return unread(read.title, page.url);
 
   // the page may name its own address; only on the same site, so a page cannot pass for another site's post
   let own: string | null = null;
@@ -90,7 +114,20 @@ const idOf = (url: string) => {
   }
 };
 
-type Stored = { id: string; url: string; title: string; source_url: string; source_name: string; minutes: number | null };
+/** The same post, when only one of the two addresses has words after "?". Medium's feed adds `source`. */
+function sameLink(entry: string, addresses: string[]): boolean {
+  if (!URL.canParse(entry)) return false;
+  const listed = new URL(entry);
+  listed.searchParams.delete("source");
+  return addresses.some((a) => {
+    const given = new URL(a);
+    given.searchParams.delete("source");
+    if (path(a) === "" || (given.search && listed.search && idOf(given.href) !== idOf(listed.href))) return false;
+    return idOf(given.href.split("?")[0]!) === idOf(listed.href.split("?")[0]!);
+  });
+}
+
+type Stored = { id: string; url: string; title: string; source_url: string; source_name: string; minutes: number | null; unread: number | boolean };
 
 /** `curio save`: one article into the Saved list, and its blog into sources.txt. Returns what to print. */
 export async function save(ws: string, input: string, now: Date, allowPrivate = false): Promise<string[]> {
@@ -100,7 +137,7 @@ export async function save(ws: string, input: string, now: Date, allowPrivate = 
   try {
     const stored = (urls: string[]) => {
       for (const u of urls) {
-        const row = db.query("select id, url, title, source_url, source_name, minutes from items where id = ?").get(idOf(u)) as Stored | null;
+        const row = db.query("select id, url, title, source_url, source_name, minutes, text = '' as unread from items where id = ?").get(idOf(u)) as Stored | null;
         if (row) return row;
       }
       return null;
@@ -123,22 +160,29 @@ export async function save(ws: string, input: string, now: Date, allowPrivate = 
       const listed = await entries(feed, allowPrivate || !!followed?.allowPrivate);
       const ids = new Set(page.addresses.map(idOf));
       // a feed can link a post by another address than the page's own: then the same title on the same site is it
-      entry = listed.find((e) => ids.has(idOf(e.url))) ?? listed.find((e) => host(e.url) === host(page.url) && plain(e.title) === plain(page.title));
-      const below = listed.filter((e) => host(e.url) === host(page.url) && path(e.url).startsWith(`${path(page.url)}/`));
+      entry =
+        listed.find((e) => ids.has(idOf(e.url))) ??
+        listed.find((e) => sameLink(e.url, page.addresses)) ??
+        (page.text ? listed.find((e) => host(e.url) === host(page.url) && plain(e.title) === plain(page.title)) : undefined);
+      // an address such as /?p=3 has no path of its own, so nothing can be below it
+      const below = path(page.url) ? listed.filter((e) => host(e.url) === host(page.url) && path(e.url).startsWith(`${path(page.url)}/`)) : [];
       if (!entry && below.length > 1) throw new UserError("That is a list of posts, not one article", `${NOTHING} Give the address of one post, such as ${clean(below[0]!.url, 160)}`);
       if (entry) item = stored([entry.url]);
     }
 
     const followedName = followed && (followed.label ?? storedName(followed.url));
+    // "Medium" on a Medium blog names the platform, not the post
+    const platform = page && !page.text && !entry && ` ${plain(followedName ?? found?.title ?? "")} `.includes(` ${plain(page.title)} `);
     const isNew = db.transaction(() => {
       if (!item) {
         const of = entry?.url ?? page!.url;
+        const text = page!.text || (entry?.text ?? "");
         item = {
-          id: itemId(of), url: of, title: entry?.title ?? page!.title, minutes: page!.minutes,
+          id: itemId(of), url: of, title: entry?.title || (platform ? titleFromAddress(page!.url) : page!.title), minutes: page!.text ? page!.minutes : (entry?.minutes ?? null), unread: !text,
           source_url: feed ?? `${new URL(page!.url).origin}/`, source_name: followedName ?? found?.title ?? host(page!.url),
         };
         db.run("insert or ignore into items (id, url, source_url, source_name, title, teaser, text, kind, minutes, published_at, first_seen_at) values (?,?,?,?,?,?,?,'article',?,?,?)",
-          [item.id, item.url, item.source_url, item.source_name, item.title, clip(oneLine(page!.text), 300), page!.text, item.minutes, entry?.publishedAt ?? null, now.toISOString()]);
+          [item.id, item.url, item.source_url, item.source_name, item.title, clip(oneLine(text), 300), text, item.minutes, entry?.publishedAt ?? null, now.toISOString()]);
       }
       const before = db.query("select 1 from saves where item_id = ?").get(item.id);
       setSaved(db, item.id, true, now);
@@ -155,6 +199,7 @@ export async function save(ws: string, input: string, now: Date, allowPrivate = 
       line ? `Added to sources.txt: ${line}`
         : feed ? `Already followed: ${clean(bare(feed), 200)}. sources.txt is unchanged.`
         : "No feed found, so this blog could not be followed. sources.txt is unchanged.",
+      ...(saved.unread ? ["Curio could not read the page and saved the link."] : []),
     ];
   } finally {
     db.close();

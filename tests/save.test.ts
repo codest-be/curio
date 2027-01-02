@@ -118,11 +118,27 @@ test("no feed: the article is saved and said to be unfollowed", async () => {
   expect((await save(ws, `http://127.0.0.1:${lone.port}/post`, new Date(), true))[0]).toStartWith("Already saved");
 });
 
+const UNREAD = "Curio could not read the page and saved the link.";
+
 test.each([
-  ["/robot", "check for robots"],
-  ["/members", "login wall"],
-  ["/stub", "No article found"],
-  ["/paper.pdf", "not a web page"],
+  ["/robot", "Robot"],
+  ["/members", "Members"],
+  ["/stub", "Nothing"],
+  ["/paper.pdf", "Paper"],
+])("%s cannot be read: the link is saved and the blog followed", async (path, title) => {
+  const ws = workspace();
+  const said = [
+    `Saved under To read: ${title} (Harbour)`,
+    `${base}${path}`,
+    `Added to sources.txt: ${base}/feed # Harbour`,
+    UNREAD,
+  ];
+  expect(await put(ws, path)).toEqual(said);
+  expect(await put(ws, path)).toEqual([said[0]!.replace("Saved", "Already saved"), said[1]!, `Already followed: ${base}/feed. sources.txt is unchanged.`, UNREAD]);
+  expect([saved(ws), count(ws)]).toEqual([[title], 1]);
+});
+
+test.each([
   ["/gone", "HTTP 404"],
   ["/blog", "list of posts"],
   ["/", "front page"],
@@ -208,3 +224,81 @@ test.each([
 ])("followed %s is not %s", async (followed, linked) => {
   expect(await named(followed, linked, followed.startsWith("/show") ? "Another show" : "Harbour")).toBe("Added to sources.txt");
 });
+
+// refuses every page to a program and still serves whole posts in its feed
+const walled: ReturnType<typeof Bun.serve> = Bun.serve({
+  hostname: "127.0.0.1",
+  port: 0,
+  idleTimeout: 60, // or Bun hangs up on the slow page before Curio stops waiting
+  async fetch(req): Promise<Response> {
+    const { pathname, search } = new URL(req.url);
+    const site = `http://127.0.0.1:${walled.port}`;
+    const item = (title: string, link: string) => `<item><title>${title}</title><link>${site}${link}</link><pubDate>Tue, 05 Jan 2027 10:00:00 GMT</pubDate><description>${words(title).repeat(2)}</description></item>`;
+    if (pathname === "/feed") return new Response(`<?xml version="1.0"?><rss version="2.0"><channel><title>Harbour</title>${item("The long jetty", "/p/the-long-jetty?source=rss")}${item("Numbered", "/?p=9")}${item("Tagged link", "/p/tagged-link?ref=rss")}</channel></rss>`, { headers: { "content-type": "application/rss+xml" } });
+    if (pathname.startsWith("/hosted/")) return new Response("<html><head><title>Harbour</title></head><body>Gone quiet.</body></html>", { headers: { "content-type": "text/html" } });
+    if (pathname === "/moved") return Response.redirect(`${site}/`, 302);
+    if (pathname === "/gone") return new Response("gone", { status: 410 });
+    if (pathname === "/slow/ebb-and-flow") await Bun.sleep(40_000);
+    if (pathname === "/" && search === "?p=3") return new Response("no", { status: 403 });
+    return new Response("<html><head><title>Just a moment...</title></head></html>", { status: 403, headers: { "content-type": "text/html" } });
+  },
+});
+afterAll(() => void walled.stop(true));
+const wall = (ws: string, path: string) => save(ws, `http://127.0.0.1:${walled.port}${path}`, new Date(), true);
+
+test("a refused page the feed holds: title, text and date come from the feed", async () => {
+  const ws = workspace();
+  const said = await wall(ws, "/p/the-long-jetty");
+  expect(said).toHaveLength(3);
+  expect(said[0]).toBe("Saved under To read: The long jetty (Harbour, 3 min)");
+  expect(said[2]).toStartWith("Added to sources.txt:");
+  expect(using(ws, (db) => db.query("select published_at as at, length(text) > 500 as whole from items").get())).toEqual({ at: "2027-01-05T10:00:00.000Z", whole: 1 });
+  expect((await wall(ws, "/p/the-long-jetty"))[0]).toStartWith("Already saved");
+  await morning(ws);
+  expect(count(ws)).toBe(3);
+});
+
+test("a feed that adds its own word after the address still gives the post", async () => {
+  expect((await wall(workspace(), "/p/tagged-link"))[0]).toStartWith("Saved under To read: Tagged link (Harbour, ");
+});
+
+test("a page titled with the name of its platform takes its title from the address", async () => {
+  expect((await wall(workspace(), "/hosted/the-old-pier"))[0]).toBe("Saved under To read: The old pier (Harbour)");
+});
+
+test.each([
+  ["/news/2027/123/boats-held-at-the-quay.html", "Boats held at the quay"],
+  ["/@someone/the-night-watch-4f3a9c1d2b7e", "The night watch"],
+  ["/?p=3", "127.0.0.1"],
+])("a refused page the feed does not hold: %s is saved by its link", async (path, title) => {
+  const ws = workspace();
+  const said = await wall(ws, path);
+  expect(said[0]).toBe(`Saved under To read: ${title} (Harbour)`);
+  expect(said[3]).toBe(UNREAD);
+});
+
+test.each([
+  ["/gone", "HTTP 410"],
+  ["/moved", "front page"],
+])("a walled site: %s is still refused", async (path, why) => {
+  const ws = workspace();
+  await expect(wall(ws, path)).rejects.toThrow(why);
+  expect([count(ws), text(ws)]).toEqual([0, "allow host: 127.0.0.1\n"]);
+});
+
+test("a private address without permission and a site that takes no connection are refused", async () => {
+  const ws = workspace();
+  await expect(save(ws, `${base}/blog/low-water`, new Date())).rejects.toThrow("not allowed on a public address");
+  await expect(save(ws, "http://10.0.0.1/a-post", new Date())).rejects.toThrow("private or local");
+  await expect(save(ws, "http://127.0.0.1:1/a-post", new Date(), true)).rejects.toThrow("Could not read");
+  expect([count(ws), text(ws)]).toEqual([0, "allow host: 127.0.0.1\n"]);
+});
+
+test("a page that does not answer in time: the link is saved and the blog followed", async () => {
+  const started = Date.now();
+  const said = await wall(workspace(), "/slow/ebb-and-flow");
+  expect(said[0]).toBe("Saved under To read: Ebb and flow (Harbour)");
+  expect(said[2]).toStartWith("Added to sources.txt:");
+  expect(Date.now() - started).toBeGreaterThan(15_000);
+  expect(Date.now() - started).toBeLessThan(30_000); // the page is waited for twice: to read it, and again when looking for its feed
+}, 45_000);

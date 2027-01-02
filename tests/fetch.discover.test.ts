@@ -129,6 +129,13 @@ describe("a newsletter with sections", () => {
   });
 });
 
+test("a page that is refused still leads to the feed, by the front page or a usual path", async () => {
+  const named = serve(() => ({ "/": { body: `<link rel="alternate" type="application/rss+xml" href="/all.xml">` }, "/all.xml": { body: feed("Named"), type: xml } }));
+  expect(await find(`${named}/p/refused`)).toEqual([{ url: `${named}/all.xml`, title: "Named" }]);
+  const unnamed = serve(() => ({ "/feed": { body: feed("Unnamed"), type: xml } }));
+  expect(await find(`${unnamed}/p/refused`)).toEqual([{ url: `${unnamed}/feed`, title: "Unnamed" }]);
+});
+
 describe("links to an app", () => {
   const channel = "UC" + "a".repeat(22);
   const show = "s".repeat(22);
