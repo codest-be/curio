@@ -18,3 +18,11 @@ declare module "*/saved.js" {
   const text: string;
   export default text;
 }
+declare module "*/notify.js" {
+  const text: string;
+  export default text;
+}
+declare module "*/sw.js" {
+  const text: string;
+  export default text;
+}

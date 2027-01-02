@@ -237,6 +237,7 @@ ${PLAYER}
 ${built && !trouble ? h`<script>${raw(STALE_SCRIPT)}</script>` : ""}
 <script src="${up}assets/player.js" data-progress="${up}api/progress"></script>
 <script src="${up}assets/saved.js" data-api="${up}api/saved"></script>
+<script src="${up}assets/notify.js" data-push="${up}api/push"></script>
 </body>
 </html>
 `.text;
@@ -244,6 +245,9 @@ ${built && !trouble ? h`<script>${raw(STALE_SCRIPT)}</script>` : ""}
 
 const buildLine = (e: Edition) =>
   h`<footer class="curio-foot"><p><b>Built ${clock(e.builtAt)}</b> · write-ups: ${e.writeUps}${e.writeUpNote ? ` (${e.writeUpNote})` : ""}</p><p>Links you have opened turn a quieter colour. Your browser keeps that, this page does not.</p></footer>`;
+
+// look/notify.js shows this where notifications can work, and fills in the words.
+const NOTIFY = h`<div class="curio-notify" id="notify" hidden><button type="button" class="cs-button" id="notify-toggle"></button><p class="today-end-next" id="notify-says" role="status"></p></div>`;
 
 const editionBody = (e: Edition, today: boolean, earlier: Near, later: Near, up: string) => {
   const picks = [...e.picks].sort((a, b) => a.position - b.position);
@@ -266,6 +270,7 @@ const editionBody = (e: Edition, today: boolean, earlier: Near, later: Near, up:
       ${later ? h`<a class="cs-button" data-variant="link" href="${up + later.href}">Later: ${dateWords(later.date)}</a>` : ""}
       <a class="cs-button" data-variant="link" href="${up}archive/index.html">All editions</a>
     </div>
+    ${today ? NOTIFY : ""}
   </footer>
 </div>
 ${buildLine(e)}`;

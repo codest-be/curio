@@ -373,6 +373,12 @@
     swap(page)();
   };
 
+  const go = (url, toTop = true) => {
+    if (url !== location.href) return open(url);
+    if (toTop) scrollTo({ top: 0, behavior: "instant" }); // the browser would not add a place to go back to
+    renew();
+  };
+
   document.addEventListener("click", (e) => {
     const button = e.target.closest("button[data-play], button[data-video]");
     if (button) return button.dataset.play ? toggle(JSON.parse(button.dataset.play)) : watch(button);
@@ -384,12 +390,9 @@
     if (!url.href.startsWith(root) || url.hash) return;
     e.preventDefault();
     if (episode && (now?.id !== episode.id || audio.paused)) toggle(episode);
-    if (url.href === location.href) { // the browser would not add a place to go back to
-      if (!episode) scrollTo({ top: 0, behavior: "instant" });
-      return renew();
-    }
-    open(url.href);
+    go(url.href, !episode);
   });
+  navigator.serviceWorker?.addEventListener("message", () => go(`${root}index.html`)); // a tap on the notification of a new page
   addEventListener("popstate", async () => {
     if (location.pathname === path) return; // only the place on this page changed
     const mine = ++asked;

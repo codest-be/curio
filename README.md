@@ -132,7 +132,7 @@ A typo fails with the file, the line, and the valid forms. Words match whole wor
 
 **When something fails**, the page says when and why, and `curio doctor` says what to do. If Claude is down, the page is still built from the feeds' own teasers, and the summaries are tried again later.
 
-**To read it like an app on your phone**, open the address that `curio share on` prints and add it to your home screen ([how](docs/run-daily.md#a-linux-machine-that-is-always-on)). The icon always opens today.
+**To read it like an app on your phone**, open the address that `curio share on` prints and add it to your home screen ([how](docs/run-daily.md#a-linux-machine-that-is-always-on)). The icon always opens today. At the foot of that page you can turn on a notification for when a new page is ready.
 
 **To ask about it**, open Claude Code in your Curio folder: "what did this week's picks say about databases?" It reads the pages that are there. For an article that is the summary, not the full text.
 
@@ -179,7 +179,7 @@ The installer may have added a line with `.local/bin` to your shell's start file
 - **Your Claude sign-in.** The call goes through the `claude` on your machine, so it uses your subscription. If `ANTHROPIC_API_KEY` is set, `claude` uses that. Curio never prints or stores a key.
 - **No tools for the model.** The call has no tools, no settings and no workspace files, and runs in an empty temporary folder. Its answer is checked, and a bad one falls back to the teaser. Text from feeds is treated as data everywhere.
 - **Careful fetching.** A named User-Agent, conditional requests, size limits, rests for busy hosts, and a guard that refuses private addresses unless you allow one by name.
-- **Private by default.** The page is plain files without tracking. Its styling is inside the page, and its small scripts show a banner when the page is more than 26 hours old, keep your saved list, and play episodes. A recording comes from its publisher and a video from YouTube, only when you press play. Your list, and how far you listened or watched, are in Curio's own database, on your machine; anyone you let onto the page can change them. Publish it with `tailscale serve` to your own devices. There is no public mode, because the page holds publishers' summaries and links.
+- **Private by default.** The page is plain files without tracking. Its styling is inside the page, and its small scripts show a banner when the page is more than 26 hours old, keep your saved list, and play episodes. A recording comes from its publisher and a video from YouTube, only when you press play. Your list, and how far you listened or watched, are in Curio's own database, on your machine; anyone you let onto the page can change them. Publish it with `tailscale serve` to your own devices. Notifications are off until you turn them on for a device; the push service of its browser (Apple, Google or Mozilla) then learns when a message comes, not what it says. There is no public mode, because the page holds publishers' summaries and links.
 
 ## Honest limits
 
@@ -192,8 +192,8 @@ The installer may have added a line with `.local/bin` to your shell's start file
 - Write-ups need a signed-in `claude`. Without one you get teasers, in one plain list.
 - Until something has listened to a podcast, the opening of the day knows only its show notes.
 - `keep` writes a line in a text file, no more: it does not change what is picked, and that file is not the Saved list.
-- Not built: search, taste ranking, accounts, notifications.
-- Not proven yet: the Claude skill on Windows, the morning run on a Mac or Windows machine that is used every day, and the page in Firefox. `curio doctor` helps you find what is missing.
+- Not built: search, taste ranking, accounts.
+- Not proven yet: the Claude skill on Windows, the morning run on a Mac or Windows machine that is used every day, notifications on an iPhone, and the page in Firefox. `curio doctor` helps you find what is missing.
 
 ## Develop
 

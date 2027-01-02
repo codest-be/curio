@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readlinkSync, renameSync, rmdirSync, rmSync, sym
 import { basename, dirname, join } from "node:path";
 import { editionDates, loadEdition } from "../edition";
 import { UserError, type Edition, type LastRun } from "../types";
-import { fonts, manifest, player, script, touchIcon } from "./assets";
+import { fonts, manifest, notify, player, script, touchIcon, worker } from "./assets";
 import { renderPages } from "./pages";
 
 /** The folder a link points at, or null when this is no link. */
@@ -28,7 +28,7 @@ function removeLink(path: string) {
 // On Windows a link cannot replace another, so there the page is gone for a moment.
 export async function renderSite(db: Database, workspace: string, trouble: LastRun | null = null): Promise<{ files: number }> {
   const editions = editionDates(db).map((date) => loadEdition(db, date)).filter((e): e is Edition => e !== null);
-  const files: Record<string, string | Uint8Array> = { ...renderPages(editions, trouble), "assets/saved.js": script, "assets/player.js": player, "assets/manifest.json": manifest, "assets/apple-touch-icon.png": await Bun.file(touchIcon).bytes() };
+  const files: Record<string, string | Uint8Array> = { ...renderPages(editions, trouble), "assets/saved.js": script, "assets/player.js": player, "assets/notify.js": notify, "sw.js": worker, "assets/manifest.json": manifest, "assets/apple-touch-icon.png": await Bun.file(touchIcon).bytes() };
   for (const [name, path] of Object.entries(fonts)) files[`assets/fonts/${name}`] = await Bun.file(path).bytes();
 
   const site = join(workspace, "site");

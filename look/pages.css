@@ -55,6 +55,7 @@ body.curio { min-height: 100dvh; overflow-x: clip; background: var(--sheet); col
 .curio-missed > summary::-webkit-details-marker { display: none; }
 .curio-missed > summary > span { text-decoration: underline; text-underline-offset: 0.16em; }
 .curio-missed[open] > summary .curio-chev { transform: rotate(180deg); }
+.curio-notify { display: grid; justify-items: start; margin-top: var(--s3); }
 .curio-line { padding-top: 0.25rem; }
 .curio-line .today-row-title { font-size: 1.0625rem; }
 

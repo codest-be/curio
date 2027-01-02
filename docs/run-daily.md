@@ -53,6 +53,8 @@ rsync -a --exclude '.site-*' --exclude site you@server:curio/ ~/backups/curio/
 
 If the icon keeps showing the same old day, it was added from that day's page by an older Curio. Remove it, and add it again from the address without a date.
 
+**Get a notification when the page is ready.** Open Curio from that icon, go to the foot of today's page and tap **Notify me when a new page is ready**. A first message comes right away, so you know that it works. After that you get one each morning with the day's headline, and a tap on it opens Curio. An iPhone needs iOS 16.4 or later, and has notifications only in the app on the home screen, not in Safari. The notification comes without Tailscale; opening the page still needs it. `curio doctor` says how many devices get one.
+
 The saved list lives there too, so your phone and laptop show the same one when both open that address. The installer restarts this server when you update. If you replace the program yourself, run `systemctl --user restart curio-web`, or the old one keeps answering.
 
 This is `serve`, not `funnel`. Do not use `funnel`: it would put the page on the public internet. Curio has no public mode on purpose: the page holds publishers' summaries and links, and publishers reserve rights on AI use and republishing.

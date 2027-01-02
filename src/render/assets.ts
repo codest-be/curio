@@ -2,6 +2,8 @@ import components from "../../look/components.css" with { type: "text" };
 import pages from "../../look/pages.css" with { type: "text" };
 import savedJs from "../../look/saved.js" with { type: "text" };
 import playerJs from "../../look/player.js" with { type: "text" };
+import notifyJs from "../../look/notify.js" with { type: "text" };
+import swJs from "../../look/sw.js" with { type: "text" };
 import tokens from "../../look/tokens.css" with { type: "text" };
 import icon from "../../look/apple-touch-icon.png" with { type: "file" };
 import hanken from "../../look/fonts/hanken-grotesk-latin.woff2" with { type: "file" };
@@ -18,10 +20,12 @@ const all = `${tokens}\n@media (prefers-color-scheme: dark) { :root:not([data-th
 export const css = (root: string) => all.replaceAll("./fonts/", `${root}assets/fonts/`);
 
 /** Changes with every change of the look or the scripts, so an open page knows it is of an older Curio. */
-export const look = Bun.hash(all + savedJs + playerJs).toString(36);
+export const look = Bun.hash(all + savedJs + playerJs + notifyJs).toString(36);
 
 export const script: string = savedJs;
 export const player: string = playerJs;
+export const notify: string = notifyJs;
+export const worker: string = swJs;
 
 /** For the home screen of an iPhone, which takes no SVG. The same owl as the favicon. */
 export const touchIcon: string = icon;

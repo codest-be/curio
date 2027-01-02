@@ -34,6 +34,12 @@ create table if not exists saves (
 create table if not exists progress (
   item_id text primary key references items(id), seconds integer not null, done integer not null, heard_at text not null
 );
+create table if not exists push_key (
+  id integer primary key check (id = 1), key_json text not null
+);
+create table if not exists devices (
+  endpoint text primary key, p256dh text not null, auth text not null, told text
+);
 `;
 
 const backupDir = (workspace: string) => join(workspace, ".curio", "backup");

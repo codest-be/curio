@@ -50,7 +50,8 @@ function browser(answer?: (path: string, init: RequestInit) => Promise<Response>
       pushState: (state: unknown, _: string, url: string) => { entries.splice(++at, Infinity, { url, state }); location.href = url; },
     };
     const handlers: Record<string, unknown> = {};
-    const navigator = { mediaSession: { metadata: null as unknown, setActionHandler: (name: string, f: unknown) => void (handlers[name] = f) } };
+    let notified = () => {};
+    const navigator = { serviceWorker: { addEventListener: (_: string, f: () => void) => void (notified = f) }, mediaSession: { metadata: null as unknown, setActionHandler: (name: string, f: unknown) => void (handlers[name] = f) } };
     const on = new Map<string, (e: object) => void>();
     Object.assign(document.documentElement, { scrollTop: 0 });
     const audio = document.querySelector("#player audio") as any;
@@ -81,6 +82,8 @@ function browser(answer?: (path: string, init: RequestInit) => Promise<Response>
       document, audio, happens, click, left, location, navigator, handlers, entries: () => entries.length,
       play: async () => { await click(document.querySelector("button[data-play]")); await happens("loadedmetadata", { readyState: 1, duration: 46 * 60 }); },
       back: async () => { location.href = entries[--at]!.url; on.get("popstate")!({}); await settle(); },
+      /** A tap on the notification of a new page. */
+      notified: async () => { notified(); await settle(); },
       view: async (now: boolean) => { inView = now; document.dispatchEvent(new Event("visibilitychange")); await settle(); },
       /** Whether "Back to the top" is offered after scrolling to `y`. */
       scroll: (y: number) => { Object.assign(document.documentElement, { scrollTop: y }); on.get("scroll")!({}); return document.getElementById("top")!.hasAttribute("data-shown"); },
@@ -213,6 +216,17 @@ test("it plays on while you move through Curio, and Back finds the page as it wa
 
   await p.click(p.document.getElementById("player-close"));
   expect([p.audio.paused, p.audio.getAttribute("src"), p.document.getElementById("player")!.hasAttribute("hidden")]).toEqual([true, null, true]);
+});
+
+test("a tap on the notification goes to today, and the sound goes on", async () => {
+  const p = await browser(real).open(path);
+  await p.play();
+  await p.notified();
+  expect([p.location.pathname, p.audio.paused, p.left]).toEqual(["/index.html", false, []]);
+  const places = p.entries();
+  p.document.documentElement.scrollTop = 900;
+  await p.notified(); // on today already
+  expect([p.entries(), p.document.documentElement.scrollTop, p.left]).toEqual([places, 0, []]);
 });
 
 test("another site, a new tab and a page from disk are left to the browser, and a page that is gone does not stop the sound", async () => {
