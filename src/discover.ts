@@ -1,5 +1,5 @@
 import { decodeFeed, parseFeed } from "./feed.ts";
-import { guardedFetch, type NetResponse } from "./net.ts";
+import { guardedFetch, NetError, type NetResponse } from "./net.ts";
 import { UserError } from "./types.ts";
 
 const PAGE_BYTES = 2 * 1024 * 1024; // YouTube names its feed after 886 KB
@@ -11,11 +11,12 @@ const BAD = (input: string) => new UserError(`"${input}" is not an address`, "Us
 
 type Found = { url: string; title: string };
 
-async function getPage(url: string, allowPrivate: boolean, cookie?: string, bytes = PAGE_BYTES): Promise<NetResponse | null> {
+async function getPage(url: string, allowPrivate: boolean, cookie?: string, bytes = PAGE_BYTES, lost?: (how: "timeout" | "network") => void): Promise<NetResponse | null> {
   try {
     const r = await guardedFetch(url, { maxBytes: bytes, truncate: bytes === PAGE_BYTES, timeoutMs: 10_000, allowPrivate, headers: cookie ? { cookie } : undefined });
     return r.status === 200 ? r : null;
-  } catch {
+  } catch (e) {
+    if (e instanceof NetError && (e.kind === "timeout" || e.kind === "network")) lost?.(e.kind);
     return null;
   }
 }
@@ -42,6 +43,15 @@ function linkedFeeds(html: string, base: string): string[] {
   }
   return [...new Set(out)];
 }
+
+/** Substack's post names only the feed of its section: the whole newsletter's goes before it, except from the section's own page. */
+const withNewsletter = (links: string[], page: URL) =>
+  links.flatMap((link) => {
+    const whole = new URL(link);
+    if (!whole.searchParams.has("sectionId")) return [link];
+    whole.searchParams.delete("sectionId");
+    return page.pathname.startsWith("/s/") ? [link, whole.href] : [whole.href, link];
+  });
 
 const json = (r: NetResponse | null) => {
   try {
@@ -117,45 +127,51 @@ export async function findFeeds(input: string, allowPrivate = false): Promise<Fo
   const variants = [url.href, other.href];
   if (!SCHEME.test(raw)) variants.push(`http://${raw}`);
 
+  let lost: "timeout" | "network" | null = null; // the last request that got no answer
+  const ask = (u: string, bytes?: number) => {
+    lost = null;
+    return getPage(u, allowPrivate, undefined, bytes, (how) => (lost = how));
+  };
   let page: NetResponse | null = null;
-  for (const v of variants) if ((page = await getPage(v, allowPrivate))) break;
+  // a page that took too long will not be quicker under its other name
+  for (const v of variants) if ((page = await ask(v)) || lost === "timeout") break;
   const found: Found[] = [];
   const tried = new Set<string>();
   const verify = async (u: string) => {
     if (tried.has(u)) return false;
     tried.add(u);
-    const r = await getPage(u, allowPrivate, undefined, FEED_BYTES);
+    const r = await ask(u, FEED_BYTES);
     const f = r && asFeed(r);
     if (f && !found.some((x) => x.url === f.url)) found.push(f);
     return !!f;
   };
-  if (!page) {
-    // some sites refuse their front page to a program and still serve the feed
-    if (url.pathname === "/") for (const p of PATHS) if (await verify(url.origin + p)) break;
-    return found;
+
+  if (page) {
+    const xml = /^\s*<(\?xml|rss|feed|rdf:RDF)/i.test(new TextDecoder().decode(page.body.subarray(0, 100)));
+    const self = xml ? asFeed((await getPage(page.url, allowPrivate, undefined, FEED_BYTES)) ?? page) : null; // again in full: it may be longer than the page limit
+    if (self) return [self];
+
+    let links = linkedFeeds(new TextDecoder().decode(page.body), page.url);
+    const cookies = page.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+    if (!links.length && cookies) {
+      const again = await getPage(page.url, allowPrivate, cookies); // a consent gate that hands out a cookie
+      if (again) links = linkedFeeds(new TextDecoder().decode(again.body), again.url);
+    }
+    for (const l of withNewsletter(links, url).slice(0, MAX_LINKED)) await verify(l);
+    if (found.length) return found;
   }
 
-  const xml = /^\s*<(\?xml|rss|feed|rdf:RDF)/i.test(new TextDecoder().decode(page.body.subarray(0, 100)));
-  const self = xml ? asFeed((await getPage(page.url, allowPrivate, undefined, FEED_BYTES)) ?? page) : null; // again in full: it may be longer than the page limit
-  if (self) return [self];
-
-  let links = linkedFeeds(new TextDecoder().decode(page.body), page.url);
-  const cookies = page.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
-  if (!links.length && cookies) {
-    const again = await getPage(page.url, allowPrivate, cookies); // a consent gate that hands out a cookie
-    if (again) links = linkedFeeds(new TextDecoder().decode(again.body), again.url);
+  // also when the page is refused: some sites keep a program out of their pages and still serve the feed
+  const base = new URL(page?.url ?? url.href);
+  if (base.pathname !== "/") {
+    const front = await ask(`${base.origin}/`);
+    if (front) for (const l of withNewsletter(linkedFeeds(new TextDecoder().decode(front.body), front.url), url).slice(0, MAX_LINKED)) await verify(l);
+    else if (!page && lost) return found; // the site itself does not answer
+    if (found.length) return found;
   }
-
-  for (const l of links.slice(0, MAX_LINKED)) await verify(l);
-  if (found.length) return found;
-
-  const base = new URL(page.url);
-  const front = base.pathname === "/" ? null : await getPage(`${base.origin}/`, allowPrivate);
-  if (front) for (const l of linkedFeeds(new TextDecoder().decode(front.body), front.url).slice(0, MAX_LINKED)) await verify(l);
-  if (found.length) return found;
 
   const segments = base.pathname.split("/").filter(Boolean);
   const roots = [base.origin, ...(segments.length === 1 ? [`${base.origin}/${segments[0]}`] : [])];
-  for (const root of roots) for (const p of PATHS) if (await verify(root + p)) return found;
+  for (const root of roots) for (const p of PATHS) if ((await verify(root + p)) || lost) return found;
   return found;
 }

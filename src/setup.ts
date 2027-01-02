@@ -47,11 +47,13 @@ function addLines(file: string, lines: string[]) {
   writeFileSync(file, `${before.trimEnd()}\n${lines.join("\n")}\n`);
 }
 
-function addFeeds(workspace: string, feeds: Feed[]): Feed[] {
+/** Returns the lines it added to sources.txt. */
+export function addFeeds(workspace: string, feeds: Feed[]): string[] {
   const have = new Set(readSources(workspace).map((s) => s.url));
   const fresh = feeds.filter((f) => !have.has(f.url) && have.add(f.url));
-  if (fresh.length) addLines(join(workspace, "sources.txt"), fresh.map((f) => (f.title ? `${f.url} # ${clean(f.title)}` : f.url)));
-  return fresh;
+  const added = fresh.map((f) => (f.title ? `${f.url} # ${clean(f.title)}` : f.url));
+  if (added.length) addLines(join(workspace, "sources.txt"), added);
+  return added;
 }
 
 async function checkClaude({ ask, say }: Talk) {

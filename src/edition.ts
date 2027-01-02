@@ -11,7 +11,7 @@ export function localDate(now: Date): string {
 }
 
 type Row = Record<string, any>;
-const toItem = (r: Row): Item => ({
+export const toItem = (r: Row): Item => ({
   id: r.id, url: r.url, sourceUrl: r.source_url, sourceName: r.source_name, title: r.title, teaser: r.teaser,
   text: r.text, kind: r.kind, minutes: r.minutes, publishedAt: r.published_at, firstSeenAt: r.first_seen_at,
   transcriptUrl: r.transcript_url, audioUrl: r.audio_url, transcript: r.transcript, unheard: r.unheard,
@@ -19,12 +19,13 @@ const toItem = (r: Row): Item => ({
 
 // What "since the last edition" means: first seen after the latest edition of an earlier day was built, so
 // a week away gives a week of items. Once today's edition exists the window ends at its build time, so
-// explain and a rerun see the same items the freeze saw; `fresh` looks up to now again.
+// explain and a rerun see the same items the freeze saw; `fresh` looks up to now again. What a person saved
+// by hand (`curio save`) is never picked: they have it already.
 export function windowItems(db: Database, date: string, now: Date, fresh = false): Item[] {
   const prev = db.query("select built_at from editions where date < ? order by date desc limit 1").get(date) as Row | null;
   const cur = fresh ? null : (db.query("select built_at from editions where date = ?").get(date) as Row | null);
   const rows = db
-    .query("select * from items where first_seen_at > ? and first_seen_at <= ?")
+    .query("select * from items where first_seen_at > ? and first_seen_at <= ? and by_hand is null")
     .all(prev?.built_at ?? "", cur?.built_at ?? now.toISOString());
   return (rows as Row[]).map(toItem);
 }

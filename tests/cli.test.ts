@@ -174,3 +174,11 @@ test("doctor and workflow, like up, know when the database is gone or empty and 
   expect((await workflow(dir, new Date())).text).toContain("backup");
   rmSync(dir, { recursive: true });
 });
+
+test("save takes one address, and fetches no private one", () => {
+  const dir = workspace();
+  expect(curio(["save"], dir).code).toBe(2);
+  expect(curio(["save", "http://127.0.0.1/post"], dir)).toMatchObject({ code: 1, err: expect.stringContaining("private or local address") });
+  expect(curio(["save", "https://youtu.be/abc"], dir).err).toContain("not videos or podcasts");
+  expect(curio(["save", "--help"], dir).out).toContain("Saved > To read");
+});

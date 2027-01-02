@@ -90,6 +90,52 @@ test("a front page that is refused still gives the feed at a usual path", async 
   expect(await find(`${site}/`)).toEqual([{ url: `${site}/feed`, title: "Behind the door" }]);
 });
 
+describe("a newsletter with sections", () => {
+  const section = `<link rel="alternate" type="application/rss+xml" href="/feed?sectionId=7">`;
+  function letter(mainAnswers = true, front = "") {
+    const srv: ReturnType<typeof Bun.serve> = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(req): Response {
+        const { pathname, search } = new URL(req.url);
+        const page = (body: string) => new Response(body, { headers: { "content-type": "text/html" } });
+        if (pathname === "/feed" && (search || mainAnswers)) return new Response(feed(search ? "Tide Letter: Notices" : "Tide Letter"), { headers: { "content-type": xml } });
+        if (pathname === "/p/a-post" || pathname === "/s/notices") return page(section);
+        if (pathname === "/p/bare") return page("words");
+        if (pathname === "/") return page(front);
+        return new Response("no", { status: 404 });
+      },
+    });
+    servers.push(srv);
+    return `http://127.0.0.1:${srv.port}`;
+  }
+  const urls = async (u: string) => (await find(u)).map((f) => f.url);
+
+  test("from a post the whole newsletter comes first, the section stays", async () => {
+    const base = letter();
+    expect(await urls(`${base}/p/a-post`)).toEqual([`${base}/feed`, `${base}/feed?sectionId=7`]);
+  });
+  test("the same when only the front page names the section", async () => {
+    const base = letter(true, section);
+    expect(await urls(`${base}/p/bare`)).toEqual([`${base}/feed`, `${base}/feed?sectionId=7`]);
+  });
+  test("a section's own page keeps the section first", async () => {
+    const base = letter();
+    expect(await urls(`${base}/s/notices`)).toEqual([`${base}/feed?sectionId=7`, `${base}/feed`]);
+  });
+  test("no main feed: the section's is used", async () => {
+    const base = letter(false);
+    expect(await urls(`${base}/p/a-post`)).toEqual([`${base}/feed?sectionId=7`]);
+  });
+});
+
+test("a page that is refused still leads to the feed, by the front page or a usual path", async () => {
+  const named = serve(() => ({ "/": { body: `<link rel="alternate" type="application/rss+xml" href="/all.xml">` }, "/all.xml": { body: feed("Named"), type: xml } }));
+  expect(await find(`${named}/p/refused`)).toEqual([{ url: `${named}/all.xml`, title: "Named" }]);
+  const unnamed = serve(() => ({ "/feed": { body: feed("Unnamed"), type: xml } }));
+  expect(await find(`${unnamed}/p/refused`)).toEqual([{ url: `${unnamed}/feed`, title: "Unnamed" }]);
+});
+
 describe("links to an app", () => {
   const channel = "UC" + "a".repeat(22);
   const show = "s".repeat(22);

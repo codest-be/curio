@@ -161,16 +161,24 @@ function deeperThan(max: number, root: Node): boolean {
   return false;
 }
 
-async function pageText(item: Item): Promise<string | null> {
-  const res = await guardedFetch(item.url, { maxBytes: 2 * 1024 * 1024, timeoutMs: 15_000, allowPrivate: new URL(item.url).host === allowedHosts.get(item.sourceUrl), headers: { accept: "text/html" } });
-  if (res.status !== 200 || !/html/i.test(res.headers.get("content-type") ?? "html")) return null;
+/** A page that is not a 200 with HTML, or is nested too deep to read, has no `article`. */
+export async function readPage(url: string, allowPrivate: boolean) {
+  const res = await guardedFetch(url, { maxBytes: 2 * 1024 * 1024, timeoutMs: 15_000, allowPrivate, headers: { accept: "text/html" } });
+  const answer = { status: res.status, url: res.url, article: null };
+  if (res.status !== 200 || !/html/i.test(res.headers.get("content-type") ?? "html")) return answer;
   const type = res.headers.get("content-type");
   const charset = /charset/i.test(type ?? "") ? type : /<meta[^>]+charset\s*=\s*["']?[\w.:-]+/i.exec(Buffer.from(res.body.subarray(0, 2048)).toString("latin1"))?.[0];
   const { document } = parseHTML(decodeFeed(res.body, charset));
-  if (!document.documentElement || deeperThan(MAX_DEPTH, document.documentElement as unknown as Node)) return null;
-  const text = htmlToText(new Readability(document as never, { maxElemsToParse: MAX_ELEMENTS }).parse()?.textContent ?? "");
-  return text;
+  if (!document.documentElement || deeperThan(MAX_DEPTH, document.documentElement as unknown as Node)) return answer;
+  // asked before Readability, which takes the page apart
+  const canonical = document.querySelector('link[rel="canonical"]')?.getAttribute("href") ?? null;
+  const password = document.querySelector('input[type="password"]') !== null;
+  const read = new Readability(document as never, { maxElemsToParse: MAX_ELEMENTS }).parse();
+  return { ...answer, article: { title: read?.title ?? "", text: htmlToText(read?.textContent ?? ""), canonical, password } };
 }
+
+/** A short page that asks to prove you are a person. */
+export const isBotCheck = (text: string) => BOT_CHECK.test(text.slice(0, 600)) && words(text).length < 400;
 
 export async function fillTeasers(db: Database, items: Item[]): Promise<void> {
   const byHost = new Map<string, Item[]>();
@@ -180,11 +188,12 @@ export async function fillTeasers(db: Database, items: Item[]): Promise<void> {
     for (const item of list) {
       let page: string | null;
       try {
-        page = await pageText(item); // a page that fails leaves the feed's own text
+        const allow = new URL(item.url).host === allowedHosts.get(item.sourceUrl);
+        page = (await readPage(item.url, allow)).article?.text ?? null; // a page that fails leaves the feed's own text
       } catch {
         continue;
       }
-      if (!page || BOT_CHECK.test(page.slice(0, 600)) && words(page).length < 400) continue;
+      if (!page || isBotCheck(page)) continue;
       const opening = words(plainWords(item.text.replace(CUT_OFF, ""))).slice(0, 8).join(" ");
       const ok = opening ? plainWords(page).includes(opening) && words(page).length > words(item.text).length : words(page).length >= 50;
       if (!ok) continue;
