@@ -43,6 +43,15 @@ function linkedFeeds(html: string, base: string): string[] {
   return [...new Set(out)];
 }
 
+/** Substack's post names only the feed of its section: the whole newsletter's goes before it, except from the section's own page. */
+const withNewsletter = (links: string[], page: URL) =>
+  links.flatMap((link) => {
+    const whole = new URL(link);
+    if (!whole.searchParams.has("sectionId")) return [link];
+    whole.searchParams.delete("sectionId");
+    return page.pathname.startsWith("/s/") ? [link, whole.href] : [whole.href, link];
+  });
+
 const json = (r: NetResponse | null) => {
   try {
     return r && JSON.parse(new TextDecoder().decode(r.body));
@@ -146,12 +155,12 @@ export async function findFeeds(input: string, allowPrivate = false): Promise<Fo
     if (again) links = linkedFeeds(new TextDecoder().decode(again.body), again.url);
   }
 
-  for (const l of links.slice(0, MAX_LINKED)) await verify(l);
+  for (const l of withNewsletter(links, url).slice(0, MAX_LINKED)) await verify(l);
   if (found.length) return found;
 
   const base = new URL(page.url);
   const front = base.pathname === "/" ? null : await getPage(`${base.origin}/`, allowPrivate);
-  if (front) for (const l of linkedFeeds(new TextDecoder().decode(front.body), front.url).slice(0, MAX_LINKED)) await verify(l);
+  if (front) for (const l of withNewsletter(linkedFeeds(new TextDecoder().decode(front.body), front.url), url).slice(0, MAX_LINKED)) await verify(l);
   if (found.length) return found;
 
   const segments = base.pathname.split("/").filter(Boolean);
