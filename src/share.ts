@@ -6,7 +6,7 @@ import { guardedFetch } from "./net.ts";
 import { run, withoutKeys } from "./programs.ts";
 import { installedCurio, MINE, must, refuseForeign, unitArg, unitDir } from "./schedule.ts";
 import { heard, setHeard } from "./progress.ts";
-import { savedItems, setSaved } from "./saved.ts";
+import { playedItems, savedItems, setSaved } from "./saved.ts";
 import { UserError } from "./types.ts";
 
 const UNIT = "curio-web.service";
@@ -15,7 +15,7 @@ const TAILNET_PORT = 8443;
 
 export type ServeStatus = { TCP?: Record<string, unknown>; Web?: Record<string, { Handlers?: Record<string, { Proxy?: string }> }>; AllowFunnel?: Record<string, boolean> };
 
-/** The saved list and how far each episode was heard. Only PUT and DELETE change them: a browser never sends those for another website without asking here first, and that is refused. */
+/** The saved list, what was played, and how far. Only PUT and DELETE change them: a browser never sends those for another website without asking here first, and that is refused. */
 function answer(workspace: string, method: string, [, list, id, at]: RegExpExecArray): Response {
   const headers = { "cache-control": "no-store" };
   const allowed = id === undefined ? ["GET"] : list === "saved" ? ["PUT", "DELETE"] : ["PUT"];
@@ -23,7 +23,7 @@ function answer(workspace: string, method: string, [, list, id, at]: RegExpExecA
   try {
     const db = openDb(workspace);
     try {
-      if (id === undefined) return Response.json(list === "saved" ? savedItems(db) : heard(db), { headers });
+      if (id === undefined) return Response.json(list === "saved" ? savedItems(db) : list === "history" ? playedItems(db) : heard(db), { headers });
       const known = list === "saved" ? setSaved(db, id, method === "PUT", new Date()) : setHeard(db, id, at === "done" ? at : Number(at), new Date());
       return new Response(null, { status: known ? 204 : 404, headers });
     } finally {
@@ -50,7 +50,7 @@ export function servePages(workspace: string, port: number) {
     fetch(req) {
       if (!ownName(req.headers.get("host"))) return new Response("This page answers only on this machine and your tailnet.", { status: 421 });
       const { pathname } = new URL(req.url);
-      const asked = /^\/api\/(saved)(?:\/([\w-]+))?$/.exec(pathname) ?? /^\/api\/(progress)(?:\/([\w-]+)\/(\d{1,6}|done))?$/.exec(pathname);
+      const asked = /^\/api\/(saved)(?:\/([\w-]+))?$/.exec(pathname) ?? /^\/api\/(history)$/.exec(pathname) ?? /^\/api\/(progress)(?:\/([\w-]+)\/(\d{1,6}|done))?$/.exec(pathname);
       if (asked) return answer(workspace, req.method, asked);
       if (req.method !== "GET" && req.method !== "HEAD") return new Response(null, { status: 405 });
       try {

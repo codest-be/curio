@@ -41,8 +41,8 @@ body.curio { min-height: 100dvh; overflow-x: clip; background: var(--sheet); col
 .curio .curio-save[aria-pressed="true"] { color: var(--text); }
 .curio-saved, .curio-line { display: flex; align-items: center; gap: var(--s3); padding: 0.875rem 0 0.25rem; }
 .curio-saved-text, .curio-line-text { flex: 1; min-width: 0; }
-.curio-saved:has([aria-pressed="false"]) .curio-saved-text { opacity: 0.5; }
-.curio-saved a:visited, .curio-line a:visited { color: var(--text2); }
+.today-list:not(#history) .curio-saved:has([aria-pressed="false"]) .curio-saved-text { opacity: 0.5; }
+.today-list:not(#history) .curio-saved a:visited, .curio-line a:visited { color: var(--text2); }
 .curio-saved .today-row-title a, .curio-line .today-row-title a { -webkit-line-clamp: unset; }
 .curio-saved .today-meta span:empty { display: none; }
 .curio-saved .today-meta a { display: inline-flex; align-items: center; min-height: var(--h-hit); }
@@ -85,6 +85,7 @@ body.curio { min-height: 100dvh; overflow-x: clip; background: var(--sheet); col
 .curio-foot b { color: var(--text); font-weight: 600; }
 
 .cs-bar-link { font-size: var(--t-16); }
+@media (max-width: 27em) { .cs-bar-link { padding: 0 var(--s1); font-size: min(var(--t-16), 3.9vw); } }
 .today-mark-length { color: var(--text2); }
 
 @media (max-width: 47.5em) {

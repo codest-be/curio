@@ -94,7 +94,7 @@ const chevron = (go = false) => h`<svg class="curio-chev" viewBox="0 0 12 12" ar
 const meta = (pick: Shown & { why?: string }, date: string, why = false) => {
   const when = published(pick, date);
   const kind = kindLabel(pick);
-  return h`<p class="today-meta"><span>${pick.item.sourceName}</span>${kind ? h`<span class="curio-kind">${kind}</span>` : ""}${length(pick) ? h`<span class="today-when">${length(pick)}</span>` : ""}${pick.item.kind === "episode" ? h`<span class="curio-heard" data-heard="${pick.item.id}" data-minutes="${pick.item.minutes}"></span>` : ""}${when ? h`<span class="today-when">${when}</span>` : ""}</p>${why && pick.why ? h`<p class="today-why"><span>Why this? ${pick.why}</span></p>` : ""}`;
+  return h`<p class="today-meta"><span>${pick.item.sourceName}</span>${kind ? h`<span class="curio-kind">${kind}</span>` : ""}${length(pick) ? h`<span class="today-when">${length(pick)}</span>` : ""}${pick.item.kind !== "article" ? h`<span class="curio-heard" data-heard="${pick.item.id}" data-minutes="${pick.item.minutes ?? ""}"></span>` : ""}${when ? h`<span class="today-when">${when}</span>` : ""}</p>${why && pick.why ? h`<p class="today-why"><span>Why this? ${pick.why}</span></p>` : ""}`;
 };
 
 const saveButton = (saved: Saved | null, label = "") =>
@@ -201,7 +201,7 @@ const PLAYER = h`<section class="curio-float" id="video" aria-label="Video" hidd
   </div>
 </section>`;
 
-type Frame = { title: string; depth: 0 | 1; current: "today" | "saved" | "earlier" | ""; body: Html; built?: string; trouble?: LastRun | null };
+type Frame = { title: string; depth: 0 | 1; current: "today" | "saved" | "history" | "earlier" | ""; body: Html; built?: string; trouble?: LastRun | null };
 
 const shell = ({ title, depth, current, body, built, trouble }: Frame) => {
   const up = depth ? "../" : "";
@@ -226,7 +226,7 @@ const shell = ({ title, depth, current, body, built, trouble }: Frame) => {
 <a class="cs-skip" href="#page">Skip to the page</a>
 <header class="cs-bar"><div class="cs-bar-inner">
   <div class="cs-bar-lead"><a href="${up}index.html"><span class="cs-wordmark" data-size="sm" role="img" aria-label="CurioStack"><span aria-hidden="true"><b>Curio</b>Stack</span></span></a></div>
-  <nav class="cs-bar-nav" aria-label="Pages">${link("", "Today", "today")}${link("saved/", "Saved", "saved")}${link("archive/", "Earlier", "earlier")}</nav>
+  <nav class="cs-bar-nav" aria-label="Pages">${link("", "Today", "today")}${link("saved/", "Saved", "saved")}${link("history/", "History", "history")}${link("archive/", "Earlier", "earlier")}</nav>
 </div></header>
 ${trouble ? h`<aside class="curio-stale" role="status"><b>The last run failed</b>, on ${dateWords(localDate(new Date(trouble.at)))} at ${clock(trouble.at)}: ${trouble.reason}</aside>` : h`<aside class="curio-stale" id="stale" role="status" hidden><b>This page is out of date.</b> It was built <span id="stale-age"></span> ago. The machine that makes it may be off. On that machine, <code>curio doctor</code> says more.</aside>`}
 <main class="cs-page" id="page" tabindex="-1"><div class="home">
@@ -294,7 +294,7 @@ export const paragraphs = (said: string): string[] => said.match(/\S.{0,399}$|\S
 
 const playerOf = ({ item }: Pick) => {
   const video = item.kind === "video" && safeHref(item.url) ? videoId(item.url) : null;
-  if (video) return h`<button type="button" class="curio-video" data-video="${video}" aria-label="Play video: ${listTitle(item.title)}">${raw(sourcePlate(item.sourceName))}<span class="cs-button" data-variant="primary">Play video</span></button>`;
+  if (video) return h`<button type="button" class="curio-video" data-video="${video}" data-item="${item.id}" aria-label="Play video: ${listTitle(item.title)}">${raw(sourcePlate(item.sourceName))}<span class="cs-button" data-variant="primary">Play video</span></button>`;
   const episode = soundOf(item);
   if (!episode) return "";
   return h`<div class="curio-play"><button type="button" class="cs-button" data-variant="primary" data-play="${JSON.stringify(episode)}">${PLAY}<span>Listen${item.minutes ? h` <span class="today-length">${item.minutes} min</span>` : ""}</span><span>Pause</span></button><noscript><audio controls preload="none" src="${episode.sound}"></audio></noscript></div>`;
@@ -322,17 +322,20 @@ const itemBody = (pick: Pick, date: string) => {
 </article>`;
 };
 
-const PARTS: [Item["kind"], string][] = [["article", "To read"], ["episode", "To listen"], ["video", "To watch"]];
-
-// Which items are saved is only known in the browser: look/saved.js fills this in.
-const SAVED = h`<header class="cs-page-head today-field" data-bare><div class="today-count"><div class="cs-masthead"><p class="cs-eyebrow" id="saved-where">For later</p><h1 class="cs-greeting">Saved</h1></div></div></header>
-<div class="today-list">
-  ${PARTS.map(([kind, title]) => h`<section data-kind="${kind}" hidden><h2 class="today-part-title">${title}</h2><ol class="today-rows"></ol></section>`)}
-  <noscript><footer class="today-end"><h2 class="today-end-title">Saved needs scripts.</h2><p class="today-end-next">Turn scripts on for this page to see your list.</p></footer></noscript>
-  <footer class="today-end" id="saved-none" hidden><h2 class="today-end-title">Nothing saved yet.</h2><p class="today-end-next">Tap the bookmark next to an article, episode or video to keep it for later.</p></footer>
+// What is saved or was played is only known in the browser: look/saved.js fills this in.
+const list = (title: string, eyebrow: Html, parts: [string, string][], none: Html, past = false) => h`<header class="cs-page-head today-field" data-bare><div class="today-count"><div class="cs-masthead">${eyebrow}<h1 class="cs-greeting">${title}</h1></div></div></header>
+<div class="today-list"${past ? raw(' id="history"') : ""}>
+  ${parts.map(([kind, title]) => h`<section data-kind="${kind}" hidden><h2 class="today-part-title">${title}</h2><ol class="today-rows"></ol></section>`)}
+  <noscript><footer class="today-end"><h2 class="today-end-title">${title} needs scripts.</h2><p class="today-end-next">Turn scripts on for this page to see your list.</p></footer></noscript>
+  <footer class="today-end" id="saved-none" hidden>${none}</footer>
   <footer class="today-end" id="saved-failed" role="alert" hidden><h2 class="today-end-title">Your list did not load.</h2><p class="today-end-next">Curio did not answer. Reload this page to try again.</p></footer>
 </div>
 <template id="saved-row"><li class="today-item curio-saved"><div class="curio-saved-text"><h3 class="today-row-title"><a data-at="title" ${OUT}></a></h3><p class="today-meta"><span data-at="source"></span><span data-at="length"></span><span class="curio-heard" data-at="heard"></span><a data-at="day">Summary</a></p></div>${saveButton(null)}</li></template>`;
+
+const SAVED = list("Saved", h`<p class="cs-eyebrow" id="saved-where">For later</p>`, [["article", "To read"], ["episode", "To listen"], ["video", "To watch"]],
+  h`<h2 class="today-end-title">Nothing saved yet.</h2><p class="today-end-next">Tap the bookmark next to an article, episode or video to keep it for later.</p>`);
+const HISTORY = list("History", h`<p class="cs-eyebrow">What you played, the latest first</p>`, [["unfinished", "Not finished"], ["episode", "Listened"], ["video", "Watched"]],
+  h`<h2 class="today-end-title">Nothing played yet.</h2><p class="today-end-next">An episode or video you play shows up here, at the place where you stopped. Only the page that <code>curio serve</code> or <code>curio share</code> shows keeps this list.</p>`, true);
 
 // Pure: editions in, files out. Keys are paths inside site/. An edition whose date is not YYYY-MM-DD is skipped, since the date becomes a folder name.
 export function renderPages(all: Edition[], trouble: LastRun | null = null): Record<string, string> {
@@ -348,6 +351,7 @@ export function renderPages(all: Edition[], trouble: LastRun | null = null): Rec
     "archive/index.html": shell({ title: "Earlier · CurioStack", depth: 1, current: "earlier", built: latest?.builtAt, body: archiveBody(editions) }),
   };
   files["saved/index.html"] = shell({ title: "Saved · CurioStack", depth: 1, current: "saved", body: SAVED });
+  files["history/index.html"] = shell({ title: "History · CurioStack", depth: 1, current: "history", body: HISTORY });
   editions.forEach((e, i) => {
     files[`${e.date}/index.html`] = shell({ title: `${dateWords(e.date)} · CurioStack`, depth: 1, current: "", body: editionBody(e, false, near(editions[i + 1]), near(editions[i - 1]), "../") });
   });

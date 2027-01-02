@@ -90,17 +90,17 @@
     turn = turn.then(load).then(showPlace).catch(() => say("Curio did not answer, so your place may not be right.")).then(paint);
   };
 
+  const send = async (id, at) => {
+    if (shared === null) await load();
+    places[id] = at === "done" ? { seconds: 0, done: true } : { seconds: at, done: false };
+    if (!shared) return store(PLACES, { ...stored(PLACES, {}), [id]: places[id] });
+    const answer = await fetch(`${api}/${encodeURIComponent(id)}/${at}`, { method: "PUT", keepalive: true, signal: AbortSignal.timeout(10_000) }); // keepalive: the page may be closing
+    if (!answer.ok) throw new Error(`status ${answer.status}`);
+  };
   const keep = (at) => {
     if (!now || at === keptAt || resumeAt !== null) return;
     const { id } = now;
     keptAt = at;
-    const send = async () => {
-      if (shared === null) await load();
-      places[id] = at === "done" ? { seconds: 0, done: true } : { seconds: at, done: false };
-      if (!shared) return store(PLACES, { ...stored(PLACES, {}), [id]: places[id] });
-      const answer = await fetch(`${api}/${encodeURIComponent(id)}/${at}`, { method: "PUT", keepalive: true, signal: AbortSignal.timeout(10_000) }); // keepalive: the page may be closing
-      if (!answer.ok) throw new Error(`status ${answer.status}`);
-    };
     const kept = () => {
       if (now?.id === id) say(at === "done" ? "You finished this one." : "");
       paint();
@@ -110,9 +110,12 @@
       if (keptAt === at) keptAt = null;
       say("Curio did not answer, so your place is not kept.");
     };
-    turn = turn.then(send).then(kept, lost);
+    turn = turn.then(() => send(id, at)).then(kept, lost);
   };
-  const keepNow = () => audio.currentTime >= 1 && !audio.ended && keep(Math.floor(audio.currentTime));
+  const keepNow = () => {
+    if (audio.currentTime >= 1 && !audio.ended) keep(Math.floor(audio.currentTime));
+    keepVideo();
+  };
 
   const hold = (episode) => {
     now = episode;
@@ -219,17 +222,19 @@
     if (now) say("The recording did not load. Try it on the publisher’s site.");
     paint();
   });
-  setInterval(() => audio.paused || keepNow(), EVERY_MS);
+  setInterval(() => (audio.paused ? keepVideo() : keepNow()), EVERY_MS);
 
   // YouTube is asked for nothing until the tap. It refuses to play for a page that does not say where it is.
   // A frame that is moved in the page starts over, so it stays in #video: laid over its button while that is in view, floating when not.
   const float = $("video");
-  let video = null; // the id of the one that is open; whether it plays, only YouTube knows
+  const YOUTUBE = "https://www.youtube-nocookie.com";
+  const END_TITLES = 30;
+  let video = null; // the one that is open: { id, tube, at, kept, length }
   const quiet = () => audio.paused && !video;
   const placeVideo = () => {
     let spot = null;
     for (const button of document.querySelectorAll("button[data-video]")) {
-      button.disabled = button.dataset.video === video;
+      button.disabled = button.dataset.video === video?.tube;
       if (button.disabled) spot = button.getBoundingClientRect();
     }
     const middle = spot && spot.top + spot.height / 2;
@@ -238,7 +243,28 @@
     const px = (n) => (docked ? `${n}px` : "");
     Object.assign(float.style, { top: px(spot?.top + down()), left: px(spot?.left), width: px(spot?.width), height: px(spot?.height) });
   };
+  function keepVideo() {
+    if (!video?.at || video.at === video.kept) return;
+    const mine = video;
+    const at = (mine.kept = mine.at);
+    turn = turn.then(() => send(mine.id, at)).then(() => "", () => ((mine.kept = null), "Curio did not answer, so your place is not kept.")).then((problem) => {
+      if (video === mine) $("video-says").textContent = problem;
+      paint();
+    });
+  }
+  // YouTube's frame tells how far it is to a page that says it is listening.
+  addEventListener("message", (e) => {
+    if (!video || e.origin !== YOUTUBE || e.source !== float.querySelector("iframe").contentWindow) return;
+    let info;
+    try {
+      ({ info } = JSON.parse(e.data));
+    } catch {}
+    if (info?.duration > 0) video.length = info.duration;
+    if (info?.currentTime >= 1) video.at = info.currentTime > video.length - END_TITLES ? "done" : Math.floor(info.currentTime);
+    if (info?.playerState === 0 || info?.playerState === 2) keepVideo(); // it ended, or was paused
+  });
   const stopVideo = () => {
+    keepVideo();
     video = null;
     float.querySelector("iframe")?.remove();
     float.hidden = true;
@@ -246,14 +272,15 @@
   };
   const watch = (button) => {
     const frame = document.createElement("iframe");
-    frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(button.dataset.video)}?autoplay=1&playsinline=1`;
+    frame.src = `${YOUTUBE}/embed/${encodeURIComponent(button.dataset.video)}?autoplay=1&playsinline=1&enablejsapi=1&start=${places[button.dataset.item]?.seconds ?? 0}`;
+    frame.addEventListener("load", () => frame.contentWindow.postMessage('{"event":"listening"}', YOUTUBE));
     frame.referrerPolicy = "strict-origin-when-cross-origin";
     frame.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
     frame.title = button.getAttribute("aria-label");
     frame.className = "curio-video";
     audio.pause();
     stopVideo();
-    video = button.dataset.video;
+    video = { id: button.dataset.item, tube: button.dataset.video };
     $("video-title").textContent = document.querySelector("main h1").textContent;
     $("video-link").href = location.href.split("#")[0];
     $("video-says").textContent = "";

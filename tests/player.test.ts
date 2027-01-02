@@ -84,6 +84,8 @@ function browser(answer?: (path: string, init: RequestInit) => Promise<Response>
       view: async (now: boolean) => { inView = now; document.dispatchEvent(new Event("visibilitychange")); await settle(); },
       /** Whether "Back to the top" is offered after scrolling to `y`. */
       scroll: (y: number) => { Object.assign(document.documentElement, { scrollTop: y }); on.get("scroll")!({}); return document.getElementById("top")!.hasAttribute("data-shown"); },
+      /** What YouTube's frame, or another one, tells the page. */
+      told: async (info: object, origin = "https://www.youtube-nocookie.com") => { on.get("message")!({ origin, source: (document.querySelector("iframe") as any)?.contentWindow, data: JSON.stringify({ event: "infoDelivery", info }) }); await settle(); },
       says: () => document.getElementById("player-place")!.textContent,
       heard: () => [...document.querySelectorAll("[data-heard]")].map((m) => m.textContent).filter(Boolean),
     };
@@ -363,6 +365,31 @@ test("a video plays on while you move through Curio, in the same frame, until yo
   await p.click(p.document.querySelector("nav a[href$='../index.html']"));
   await p.click(p.document.querySelector("a[data-listen]"));
   expect([p.document.querySelector("iframe"), el("video").hasAttribute("hidden"), p.audio.paused]).toEqual([null, true, false]);
+});
+
+test("a video goes on where it was stopped, on every device, and is finished once the end titles run", async () => {
+  const own = `item/${video.item.id}.html`;
+  const place = async () => ((await places()) as Record<string, unknown>)[video.item.id];
+  const play = async () => {
+    const p = await browser(real).open(own);
+    await p.click(p.document.querySelector("button[data-video]"));
+    return { ...p, from: new URL(p.document.querySelector("iframe")!.src).searchParams.get("start") };
+  };
+  const phone = await play();
+  expect(phone.from).toBe("0");
+  await phone.told({ duration: 540, currentTime: 0, playerState: 2 }); // nothing was seen yet
+  await phone.told({ currentTime: 200, playerState: 2 }, "https://evil.example");
+  expect(await place()).toBeUndefined();
+  await phone.told({ currentTime: 125.4, playerState: 1 });
+  await phone.click(phone.document.getElementById("video-close"));
+  expect(await place()).toEqual({ seconds: 125, done: false });
+
+  const laptop = await play();
+  expect(laptop.from).toBe("125");
+  expect((await browser(real).open("index.html")).heard()).toContain("7 min left");
+  await laptop.told({ duration: 540, currentTime: 515, playerState: 2 });
+  expect(await place()).toEqual({ seconds: 0, done: true });
+  expect((await play()).from).toBe("0");
 });
 
 test("a newer Curio waits until the video is closed", async () => {

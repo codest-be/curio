@@ -110,7 +110,7 @@ test("an article without a write-up shows its teaser, labelled as from the feed"
 
 test("pages: today, each edition, the archive, and a footer with the build state", () => {
   const pages = renderPages([exampleEdition("2026-12-29", 5), exampleEdition("2026-12-30"), exampleEdition("2026-12-28", 0)]);
-  expect(Object.keys(pages).sort()).toEqual(["2026-12-28/index.html", "2026-12-29/index.html", "2026-12-30/index.html", "archive/index.html", "index.html", "item/2026-12-29-2.html", "item/2026-12-30-2.html", "item/2026-12-30-6.html", "saved/index.html"]);
+  expect(Object.keys(pages).sort()).toEqual(["2026-12-28/index.html", "2026-12-29/index.html", "2026-12-30/index.html", "archive/index.html", "history/index.html", "index.html", "item/2026-12-29-2.html", "item/2026-12-30-2.html", "item/2026-12-30-6.html", "saved/index.html"]);
   const today = pages["index.html"]!;
   expect(today).toContain("Eight new Picks");
   expect(today).toContain("Wednesday 30 December · 6 to read, 1 to hear, 1 to watch");
@@ -202,7 +202,7 @@ test("renderSite builds site/ with assets, swaps it in, and a second build repla
     const manifest = join(dir, "site", page, "..", /<link rel="manifest" href="([^"]+)">/.exec(readFileSync(join(dir, "site", page), "utf8"))![1]!);
     expect(join(manifest, "..", JSON.parse(readFileSync(manifest, "utf8")).start_url)).toBe(join(dir, "site", "index.html"));
   }
-  expect(first.files).toBe(4 + 1 + 4 + 4); // pages, one episode, scripts, icon and manifest, fonts
+  expect(first.files).toBe(5 + 1 + 4 + 4); // pages, one episode, scripts, icon and manifest, fonts
   expect(readFileSync(join(dir, "site", "index.html"), "utf8")).toContain("Three new Picks");
   expect(readFileSync(join(dir, "site", "assets", "fonts", "piazzolla-latin.woff2")).length).toBeGreaterThan(1000);
   await renderSite(db, dir);
