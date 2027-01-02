@@ -42,10 +42,13 @@
     New-Item -ItemType Directory -Force $dir | Out-Null
     $target = Join-Path $dir 'curio.exe'
     $update = Test-Path -LiteralPath $target
-    try { Move-Item -Force -LiteralPath (Join-Path $staging $asset) $target }
-    catch { throw "Could not replace $target. If curio is running, wait until it is done and try again. ($_)" }
+    for ($try = 1; ; $try++) {   # Windows can hold a program for a moment after it ran
+      try { Move-Item -Force -LiteralPath (Join-Path $staging $asset) $target; break }
+      catch { if ($try -eq 20) { throw "Could not replace $target. If curio is running, wait until it is done and try again. ($_)" } }
+      Start-Sleep -Milliseconds 500
+    }
     Write-Host "==> Installed $target"
-  } finally { Remove-Item -Recurse -Force -LiteralPath $staging }
+  } finally { Remove-Item -Recurse -Force -LiteralPath $staging -ErrorAction SilentlyContinue }   # a leftover in the temp folder is no failed install
 
   $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
   $userPath = $key.GetValue('Path', '', 'DoNotExpandEnvironmentNames')   # keeps entries such as %USERPROFILE%\bin as they are
