@@ -134,7 +134,7 @@ test.each([
     UNREAD,
   ];
   expect(await put(ws, path)).toEqual(said);
-  expect(await put(ws, path)).toEqual([said[0]!.replace("Saved", "Already saved"), said[1]!, `Already followed: ${base}/feed. sources.txt is unchanged.`, UNREAD]);
+  expect(await put(ws, path)).toEqual([said[0]!.replace("Saved", "Already saved"), said[1]!, `Already followed: ${base}/feed. sources.txt is unchanged.`]);
   expect([saved(ws), count(ws)]).toEqual([[title], 1]);
 });
 
@@ -302,3 +302,41 @@ test("a page that does not answer in time: the link is saved and the blog follow
   expect(Date.now() - started).toBeGreaterThan(15_000);
   expect(Date.now() - started).toBeLessThan(30_000); // the page is waited for twice: to read it, and again when looking for its feed
 }, 45_000);
+
+test("an article the feed brought without text is not called a page that could not be read", async () => {
+  for (const path of ["/blog/low-water", "/old/low-water"]) {
+    const ws = workspace(`${base}/feed\n`);
+    await morning(ws);
+    using(ws, (db) => db.run("update items set text = ''"));
+    const said = await put(ws, path);
+    expect(said[0]).toStartWith("Saved under To read: Low water");
+    expect(said).not.toContain(UNREAD);
+  }
+});
+
+// its feed is at an address that no page links and no one would guess
+const hidden = Bun.serve({
+  hostname: "127.0.0.1",
+  port: 0,
+  fetch(req): Response {
+    const { pathname, origin } = new URL(req.url);
+    if (pathname === "/feeds/news.xml") return new Response(rss(LISTED).replaceAll(base, origin), { headers: { "content-type": "application/rss+xml" } });
+    if (pathname === "/blog/low-water" || pathname === "/blog/older") return new Response(html("Harbour", "Too short."), { headers: { "content-type": "text/html" } });
+    return new Response("no", { status: 404 });
+  },
+});
+afterAll(() => void hidden.stop(true));
+const news = `http://127.0.0.1:${hidden.port}`;
+
+test("a followed feed that only the person knows: it gives the article, and counts as followed", async () => {
+  const ws = workspace(`${news}/feeds/news.xml  # Harbour\n`);
+  const said = await save(ws, `${news}/blog/low-water`, new Date(), true);
+  expect(said).toEqual([expect.stringContaining("Low water (Harbour"), `${news}/blog/low-water`, `Already followed: ${news}/feeds/news.xml. sources.txt is unchanged.`]);
+});
+
+test("an article that no longer is in the followed feed: says which feed of the site is followed", async () => {
+  const ws = workspace(`${news}/feeds/news.xml\n`);
+  const said = await save(ws, `${news}/blog/older`, new Date(), true);
+  expect(said[2]).toBe(`No feed found for this article. From this site you follow ${news}/feeds/news.xml. sources.txt is unchanged.`);
+  expect(said[3]).toBe(UNREAD);
+});
