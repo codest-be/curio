@@ -191,6 +191,10 @@ async function buildDay(p: Parsed, ws: string) {
       };
       let site = await writeAndRender();
 
+      const { tellDevices } = await import("./push.ts");
+      const untold = await tellDevices(db, loadEdition(db, date)!, new Date()).catch((e) => [asUserError(e).message]);
+      for (const why of untold) console.error(`The page is fine, but a device did not get its notification: ${clean(why, 200)}`);
+
       // Listening takes about as long as the episode, so the page is there first and the summaries join it later.
       const { listen, listenerFrom, toHear } = await import("./listen.ts");
       const listener = listenerFrom(process.env);

@@ -3,6 +3,7 @@ import { userInfo } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { openDb } from "./db.ts";
 import { guardedFetch } from "./net.ts";
+import { addDevice, asDevice, publicKey, removeDevice } from "./push.ts";
 import { run, withoutKeys } from "./programs.ts";
 import { installedCurio, MINE, must, refuseForeign, unitArg, unitDir } from "./schedule.ts";
 import { heard, setHeard } from "./progress.ts";
@@ -35,6 +36,27 @@ function answer(workspace: string, method: string, [, list, id, at]: RegExpExecA
   }
 }
 
+/** Which devices get a notification. Like the saved list, only PUT and DELETE change it. */
+async function notifications(workspace: string, req: Request, post: typeof guardedFetch): Promise<Response> {
+  const headers = { "cache-control": "no-store" };
+  if (!["GET", "PUT", "DELETE"].includes(req.method)) return new Response(null, { status: 405 });
+  try {
+    const device = req.method === "GET" ? null : asDevice(await req.json().catch(() => null));
+    if (req.method !== "GET" && !device) return new Response(null, { status: 400 });
+    const db = openDb(workspace);
+    try {
+      if (!device) return Response.json({ key: publicKey(db) }, { headers });
+      if (req.method === "DELETE") return removeDevice(db, device.endpoint), new Response(null, { status: 204, headers });
+      return new Response(null, { status: { on: 204, refused: 410, "try later": 502 }[await addDevice(db, device, new Date(), post)], headers });
+    } finally {
+      db.close();
+    }
+  } catch (e) {
+    console.error(`notifications: ${e instanceof Error ? e.message : String(e)}`);
+    return new Response(null, { status: 500 });
+  }
+}
+
 /** A page that a rebound domain name shows in your browser would count as this one. Only this machine, an address, or a tailnet name may ask. */
 const ownName = (host: string | null) => {
   const name = (host ?? "").replace(/:\d+$/, "");
@@ -42,16 +64,19 @@ const ownName = (host: string | null) => {
 };
 
 /** The site folder, the saved list and the places in episodes, on this machine only. The link is followed on every request, so a new page shows at once. */
-export function servePages(workspace: string, port: number) {
+export function servePages(workspace: string, port: number, post = guardedFetch) {
   const missing = () => new Response("There is nothing here.", { status: 404 });
   return Bun.serve({
     hostname: "127.0.0.1",
     port,
+    maxRequestBodySize: 10_000, // only a device's address and keys come in
+    idleTimeout: 60, // the first message to a device goes out while the page waits
     fetch(req) {
       if (!ownName(req.headers.get("host"))) return new Response("This page answers only on this machine and your tailnet.", { status: 421 });
       const { pathname } = new URL(req.url);
       const asked = /^\/api\/(saved)(?:\/([\w-]+))?$/.exec(pathname) ?? /^\/api\/(history)$/.exec(pathname) ?? /^\/api\/(progress)(?:\/([\w-]+)\/(\d{1,6}|done))?$/.exec(pathname);
       if (asked) return answer(workspace, req.method, asked);
+      if (pathname === "/api/push") return notifications(workspace, req, post);
       if (req.method !== "GET" && req.method !== "HEAD") return new Response(null, { status: 405 });
       try {
         const path = decodeURIComponent(new URL(req.url).pathname);

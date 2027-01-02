@@ -7,6 +7,7 @@ What changed for the person who uses Curio, newest first. The section of a versi
 - **A video keeps playing while you move through Curio.** Away from its own page it floats in the corner, with a link back and a way to close it. Starting an episode closes the video.
 - **Articles open in a new tab**, so your page, and what plays on it, stays open.
 - **History** lists the episodes and videos you played, the latest first, with what you did not finish on top. Tap an unfinished episode and it goes on where you stopped.
+- **A notification when your page is ready**, with the day's headline. Turn it on at the foot of today's page, on each device you want it on. On an iPhone, add Curio to your home screen first and open it from there. A tap opens today, and what plays goes on.
 - **A video goes on where you stopped**, on your phone and laptop alike when both open the shared page, like an episode does.
 
 ## 0.1.0

@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { main } from "../src/cli.ts";
+import { openDb } from "../src/db.ts";
 import { doctor } from "../src/doctor.ts";
 import { claudeProgram } from "../src/programs.ts";
 import { asUserError } from "../src/trouble.ts";
@@ -61,6 +62,17 @@ test("the second run of a day picks nothing new", async () => {
   titles.unshift("A late boat");
   expect((await curio("up")).text).toContain("Today was already picked");
   expect(page()).not.toContain("A late boat");
+});
+
+test("a device that cannot be told does not spoil the run", async () => {
+  const db = openDb(ws);
+  db.run("insert into devices (endpoint, p256dh, auth) values ('https://127.0.0.1/secret', ?, ?)", ["BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4", "BTBZMqHH6r4Tts7J_aSIgg"]);
+  const { code, text } = await curio("up");
+  expect([code, text]).toEqual([0, expect.stringContaining("a device did not get its notification: 127.0.0.1: 127.0.0.1 is a private or local address")]);
+  expect(text).not.toContain("secret");
+  expect((await doctor(ws, new Date())).find((c) => c.name === "notifications")?.detail).toBe("to 1 device");
+  db.run("delete from devices");
+  db.close();
 });
 
 test("a run that fails says why on the page and in doctor, and the next good one takes it away", async () => {

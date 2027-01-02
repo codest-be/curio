@@ -47,10 +47,12 @@ export async function doctor(from: string | undefined, now: Date): Promise<Check
     else try {
       const db = new Database(file, { readonly: true });
       const last = db.query("select built_at from editions order by date desc limit 1").get() as { built_at: string } | null;
+      const devices = db.query("select 1 from sqlite_master where name = 'devices'").get() ? (db.query("select count(*) as n from devices").get() as { n: number }).n : 0;
       db.close();
       const hours = last ? (now.getTime() - new Date(last.built_at).getTime()) / 36e5 : null;
       add("database", "ok", file);
       add("last build", hours === null ? "warn" : hours > 26 ? "warn" : "ok", hours === null ? "never built: run curio up" : `${Math.round(hours)} h ago${hours > 26 ? " (the page shows a stale banner after 26 h)" : ""}`);
+      add("notifications", "ok", devices ? `to ${devices} device${devices === 1 ? "" : "s"}` : "off: turn them on at the foot of today's page, on your phone");
     } catch (e) {
       const { message, hint } = asUserError(e);
       add("database", "fail", `${message}. ${hint ?? ""}`);

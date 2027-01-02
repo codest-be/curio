@@ -202,7 +202,7 @@ test("renderSite builds site/ with assets, swaps it in, and a second build repla
     const manifest = join(dir, "site", page, "..", /<link rel="manifest" href="([^"]+)">/.exec(readFileSync(join(dir, "site", page), "utf8"))![1]!);
     expect(join(manifest, "..", JSON.parse(readFileSync(manifest, "utf8")).start_url)).toBe(join(dir, "site", "index.html"));
   }
-  expect(first.files).toBe(5 + 1 + 4 + 4); // pages, one episode, scripts, icon and manifest, fonts
+  expect(first.files).toBe(5 + 1 + 6 + 4); // pages, one episode, scripts, icon and manifest, fonts
   expect(readFileSync(join(dir, "site", "index.html"), "utf8")).toContain("Three new Picks");
   expect(readFileSync(join(dir, "site", "assets", "fonts", "piazzolla-latin.woff2")).length).toBeGreaterThan(1000);
   await renderSite(db, dir);
