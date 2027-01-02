@@ -2,15 +2,12 @@
 
 What changed for the person who uses Curio, newest first. The section of a version is its release notes, word for word.
 
-## 0.3.0
-
-- **History** lists the episodes and videos you played, the latest first, with what you did not finish on top. Tap an unfinished episode and it goes on where you stopped.
-- **A video goes on where you stopped**, on your phone and laptop alike when both open the shared page, like an episode does.
-
 ## 0.2.0
 
 - **A video keeps playing while you move through Curio.** Away from its own page it floats in the corner, with a link back and a way to close it. Starting an episode closes the video.
 - **Articles open in a new tab**, so your page, and what plays on it, stays open.
+- **History** lists the episodes and videos you played, the latest first, with what you did not finish on top. Tap an unfinished episode and it goes on where you stopped.
+- **A video goes on where you stopped**, on your phone and laptop alike when both open the shared page, like an episode does.
 
 ## 0.1.0
 
