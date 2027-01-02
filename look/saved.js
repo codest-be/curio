@@ -5,6 +5,7 @@
   const api = new URL(document.querySelector("script[data-api]").dataset.api, location.href).href; // whole, because the page's own address changes
   let list = [];
   let shared = null; // unknown until the list has loaded once
+  let played; // for the History page; null when it did not load
 
   const ask = (path, method) => fetch(api + path, { method, signal: AbortSignal.timeout(10_000) });
   const inBrowser = () => {
@@ -23,6 +24,9 @@
     if (!Array.isArray(got)) throw new Error("the list is not a list");
     list = got;
     shared = !!answer?.ok;
+    if (!document.getElementById("history")) return;
+    const past = shared && (await fetch(new URL("history", api), { signal: AbortSignal.timeout(10_000) }).catch(() => null));
+    played = !shared ? [] : past?.ok ? await past.json() : null;
   };
 
   const change = async (item, on) => {
@@ -45,9 +49,12 @@
   const fill = () => {
     const row = document.getElementById("saved-row");
     if (!row) return;
-    const items = list.filter((s) => /^https?:\/\//i.test(s.url));
+    const past = document.getElementById("history") !== null;
+    const shown = past ? played : shared === null ? null : list;
+    if (shown === undefined) return;
+    const items = (shown ?? []).filter((s) => /^https?:\/\//i.test(s.url));
     for (const part of document.querySelectorAll("[data-kind]")) {
-      const rows = items.filter((s) => s.kind === part.dataset.kind).map((s) => {
+      const rows = items.filter((s) => (past && !s.done ? "unfinished" : s.kind) === part.dataset.kind).map((s) => {
         const li = row.content.cloneNode(true);
         const at = (name) => li.querySelector(`[data-at="${name}"]`);
         at("title").textContent = s.title;
@@ -69,9 +76,9 @@
       part.hidden = !rows.length;
     }
     document.dispatchEvent(new Event("curio-rows")); // player.js says how far each was heard
-    document.getElementById("saved-none").hidden = shared === null || items.length > 0;
-    document.getElementById("saved-failed").hidden = shared !== null;
-    if (shared !== null) document.getElementById("saved-where").textContent = shared ? "For later, on all your devices" : "For later, in this browser";
+    document.getElementById("saved-none").hidden = shown === null || items.length > 0;
+    document.getElementById("saved-failed").hidden = shown !== null;
+    if (shared !== null && !past) document.getElementById("saved-where").textContent = shared ? "For later, on all your devices" : "For later, in this browser";
   };
 
   // One thing at a time, so a slow answer cannot undo a later tap.

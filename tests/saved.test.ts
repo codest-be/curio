@@ -7,6 +7,7 @@ import { openDb } from "../src/db";
 import { freeze } from "../src/edition";
 import { script } from "../src/render/assets";
 import { renderPages } from "../src/render/pages";
+import { setHeard } from "../src/progress";
 import { savedItems, setSaved } from "../src/saved";
 import { servePages } from "../src/share";
 import { exampleEdition } from "./render-example";
@@ -39,7 +40,7 @@ function browser(answer?: (path: string, init: RequestInit) => Promise<Response>
   const open = async (html: string) => {
     const { document, Event } = parseHTML(html);
     const settle = () => Bun.sleep(40);
-    const fetcher = (path: string, init: RequestInit) => answer!(path.replace(/^.*\/api\/saved/, ""), init);
+    const fetcher = (path: URL | string, init: RequestInit) => answer!(String(path).replace(/^.*\/api\/(saved)?/, ""), init);
     new Function("document", "location", "localStorage", "fetch", "addEventListener", "alert", "Event", script)(document, new URL(answer ? "http://curio.test/saved/index.html" : "file:///curio/site/saved/index.html"), localStorage, fetcher, () => {}, (m: string) => alerts.push(m), Event);
     await settle();
     const all = (selector: string): any[] => [...document.querySelectorAll(selector)];
@@ -188,4 +189,40 @@ test("a saved episode that was never picked plays here, with the publisher as it
   db.close();
   const { all } = await browser(async () => Response.json(list)).open(pages["saved/index.html"]!);
   expect(JSON.parse(all('[data-kind="episode"] h3 a')[0].dataset.listen)).toMatchObject({ id: of("episode").id, sound: "https://sound.example/a.mp3", page: of("episode").url });
+});
+
+test("History shows what was played, the latest first, and what is not finished on top", async () => {
+  const home = workspace();
+  const db = openDb(home);
+  db.run("update items set audio_url = 'https://sound.example/a.mp3' where id = ?", [of("episode").id]);
+  const at = (hour: number) => new Date(Date.UTC(2026, 11, 30, hour));
+  setHeard(db, of("video").id, 60, at(8));
+  setHeard(db, of("episode").id, 754, at(9));
+  const s = servePages(home, 0);
+  const b = browser((path) => fetch(new URL(path === "history" ? "/api/history" : `/api/saved${path}`, s.url)));
+  const open = () => b.open(pages["history/index.html"]!);
+  const first = await open();
+  expect([first.titles("unfinished"), first.titles("episode"), first.titles("video")]).toEqual([[of("episode").title, of("video").title], [], []]);
+  const [episode, video] = first.all("h3 a");
+  expect(JSON.parse(episode.dataset.listen)).toEqual({ id: of("episode").id, title: of("episode").title, source: of("episode").sourceName, sound: "https://sound.example/a.mp3", minutes: of("episode").minutes }); // one tap goes on with it
+  expect(video.getAttribute("href")).toBe(`../item/${of("video").id}.html`);
+
+  setHeard(db, of("video").id, "done", at(10));
+  setHeard(db, of("episode").id, "done", at(11));
+  db.close();
+  const later = await open();
+  expect([later.titles("unfinished"), later.titles("episode"), later.titles("video")]).toEqual([[], [of("episode").title], [of("video").title]]);
+  expect(later.all('[data-kind="episode"] h3 a')[0].dataset.listen).toBeUndefined(); // it opens its page, and does not start over
+  for (const method of ["PUT", "DELETE", "POST"]) expect((await fetch(new URL("/api/history", s.url), { method })).status).toBe(405);
+  s.stop(true);
+});
+
+test("History says when nothing was played, and when it did not load", async () => {
+  const shows = async (answer?: (path: string) => Promise<Response>) => {
+    const { document } = await browser(answer).open(pages["history/index.html"]!);
+    return ["saved-none", "saved-failed"].map((id) => !document.getElementById(id)!.hidden);
+  };
+  expect(await shows()).toEqual([true, false]);
+  expect(await shows(async () => Response.json([]))).toEqual([true, false]);
+  expect(await shows(async (path) => (path === "history" ? new Response(null, { status: 500 }) : Response.json([])))).toEqual([false, true]);
 });
