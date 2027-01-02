@@ -2,6 +2,12 @@
 
 What changed for the person who uses Curio, newest first. The section of a version is its release notes, word for word.
 
+## 0.2.1
+
+- **`curio save` knows a feed you added yourself.** When a site does not say where its feed is, Curio looks for the article in the feeds you follow from that site. Before, it said that no feed was found.
+- **`curio save` no longer says that it could not read a page** when the article came in through a feed that gives no text.
+- **The Windows installer waits** when Windows still holds the program for a moment. Before, it could stop with an error.
+
 ## 0.2.0
 
 - **Save any blog article** with `curio save <address>`. It appears under Saved on all your devices, and Curio follows that blog from then on. Claude can do it for you.
