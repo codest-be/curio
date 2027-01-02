@@ -50,8 +50,8 @@ function pass(key: Key, endpoint: string, now: Date): string {
   return `vapid t=${text}.${signature.toString("base64url")}, k=${publicPart(key)}`;
 }
 
-/** The status the push service answers with. */
-async function send(key: Key, to: Device, message: Message, now: Date, post: Post): Promise<number> {
+/** What the push service answers, 0 when it does not. `problem` is for a person, and never has the whole address. */
+async function send(key: Key, to: Device, message: Message, now: Date, post: Post): Promise<{ status: number; problem: string }> {
   const body = seal(JSON.stringify(message), to);
   const headers = {
     authorization: pass(key, to.endpoint, now),
@@ -59,12 +59,16 @@ async function send(key: Key, to: Device, message: Message, now: Date, post: Pos
     "content-encoding": "aes128gcm",
     "content-length": String(body.length),
     ttl: "86400", // a phone that was off still gets it today
-    topic: "curio", // and of two that wait, only the last
   };
-  return (await post(to.endpoint, { post: body, headers, maxBytes: 10_000, truncate: true })).status;
+  const { host } = new URL(to.endpoint);
+  try {
+    const answer = await post(to.endpoint, { post: body, headers, maxBytes: 10_000, truncate: true });
+    const fine = answer.status >= 200 && answer.status < 300;
+    return { status: answer.status, problem: fine ? "" : plain(`${host} answered ${answer.status} ${new TextDecoder().decode(answer.body)}`, 200) };
+  } catch (e) {
+    return { status: 0, problem: `${host}: ${e instanceof Error ? e.message : String(e)}` };
+  }
 }
-
-const fine = (status: number) => status >= 200 && status < 300;
 
 /** Null when it is not what a browser gives. */
 export function asDevice(given: unknown): Device | null {
@@ -76,15 +80,15 @@ export function asDevice(given: unknown): Device | null {
   return point.length === 65 && point[0] === 4 && bytes(auth).length === 16 ? { endpoint, p256dh, auth } : null;
 }
 
-/** Keeps a device once a first message reached its push service, so "on" always means that it works. */
-export async function addDevice(db: Database, device: Device, now: Date, post: Post = guardedFetch): Promise<"on" | "refused" | "try later"> {
-  if (db.query("select 1 from devices where endpoint = ?").get(device.endpoint)) return "on";
+/** Keeps a device once a first message reached its push service, so "on" always means that it works. Returns the status for the page. */
+export async function addDevice(db: Database, device: Device, now: Date, post: Post = guardedFetch): Promise<{ status: number; problem: string }> {
+  if (db.query("select 1 from devices where endpoint = ?").get(device.endpoint)) return { status: 204, problem: "" };
   const hello = { title: "Notifications are on", body: "Curio tells you here when a new page is ready.", tag: "curio" };
-  const status = await send(ownKey(db), device, hello, now, post).catch(() => 0);
-  if (!fine(status)) return status >= 400 && status < 500 && status !== 429 ? "refused" : "try later";
+  const { status, problem } = await send(ownKey(db), device, hello, now, post);
+  if (problem) return { status: status >= 400 && status < 500 && status !== 429 ? 410 : 502, problem }; // 410: this device never works, 502: not now
   // Today's page is there already when there is one, so the next message is for the next page.
   db.run("insert into devices (endpoint, p256dh, auth, told) values (?, ?, ?, (select max(date) from editions)) on conflict do nothing", [device.endpoint, device.p256dh, device.auth]);
-  return "on";
+  return { status: 204, problem: "" };
 }
 
 export const removeDevice = (db: Database, endpoint: string) => void db.run("delete from devices where endpoint = ?", [endpoint]);
@@ -102,17 +106,11 @@ export async function tellDevices(db: Database, edition: Edition, now: Date, pos
   const message = messageOf(edition);
   const told = await Promise.all(
     devices.map(async (device) => {
-      let problem: string;
-      try {
-        const status = await send(ownKey(db), device, message, now, post);
-        if (status === 404 || status === 410) return removeDevice(db, device.endpoint), null; // the person took Curio off that phone, or its permission
-        problem = fine(status) ? "" : `status ${status}`;
-      } catch (e) {
-        problem = e instanceof Error ? e.message : String(e);
-      }
+      const { status, problem } = await send(ownKey(db), device, message, now, post);
+      if (status === 404 || status === 410) return removeDevice(db, device.endpoint), ""; // the person took Curio off that phone, or its permission
       if (!problem) db.run("update devices set told = ? where endpoint = ?", [edition.date, device.endpoint]);
-      return problem ? `${new URL(device.endpoint).host}: ${problem}` : null; // never the whole address
+      return problem;
     }),
   );
-  return told.filter((p) => p !== null);
+  return told.filter(Boolean);
 }

@@ -42,7 +42,7 @@ function service() {
     sent.push({ url, opts });
     const status = says.get(url) ?? 201;
     if (status instanceof Error) throw status;
-    return { status, url, headers: new Headers(), body: new Uint8Array() };
+    return { status, url, headers: new Headers(), body: new TextEncoder().encode(status < 300 ? "" : '{"reason":"BadWebPushTopic"}') };
   };
   return { sent, says, post };
 }
@@ -65,9 +65,9 @@ test("a device hears of a day once, also after another run or a fresh pick, and 
   const db = openDb(fresh());
   const { device, read } = phone(APPLE);
   const { sent, post } = service();
-  expect(await addDevice(db, device, now, post)).toBe("on");
+  expect((await addDevice(db, device, now, post)).status).toBe(204);
   expect(read(sent[0]!.opts.post as Buffer).title).toBe("Notifications are on");
-  expect(await addDevice(db, device, now, post)).toBe("on"); // the page asks on every visit
+  expect((await addDevice(db, device, now, post)).status).toBe(204); // the page asks on every visit
   expect(sent).toHaveLength(1);
 
   for (const _ of [1, 2]) expect(await tellDevices(db, exampleDay("2026-12-30"), now, post)).toEqual([]);
@@ -90,6 +90,7 @@ test("the push service gets a pass signed with Curio's own key, and nothing it c
   const pub = createPublicKey({ key: { kty: "EC", crv: "P-256", x: b64(point.subarray(1, 33)), y: b64(point.subarray(33)) }, format: "jwk" });
   expect(verify("sha256", Buffer.from(`${head}.${claims}`), { key: pub, dsaEncoding: "ieee-p1363" }, un(signature!))).toBe(true);
   expect(JSON.parse(un(claims!).toString())).toEqual({ aud: "https://web.push.apple.com", exp: now.getTime() / 1000 + 43_200, sub: "https://github.com/codest-be/curio" });
+  expect(Object.keys(headers!).sort()).toEqual(["authorization", "content-encoding", "content-length", "content-type", "ttl"]);
   expect(headers!["content-length"]).toBe(String((body as Buffer).length));
   expect((body as Buffer).toString("latin1")).not.toContain("Notifications");
 });
@@ -132,7 +133,8 @@ test("the server keeps a device that a first message reached, and no other", asy
   expect([un(key).length, ((await (await api()).json()) as { key: string }).key]).toEqual([65, key]);
   for (const [status, answer] of [[403, 410], [500, 502], [429, 502], [new Error("offline"), 502]] as const) {
     served.says.set(APPLE, status);
-    expect((await api("PUT", phone(APPLE).given)).status).toBe(answer);
+    const refused = await api("PUT", phone(APPLE).given);
+    expect([refused.status, await refused.text()]).toEqual([answer, typeof status === "number" ? `web.push.apple.com answered ${status} {"reason":"BadWebPushTopic"}` : "web.push.apple.com: offline"]); // the page shows it
   }
   expect(known()).toEqual([]);
   served.says.clear();
@@ -197,10 +199,10 @@ test("one tap turns notifications on, another turns them off", async () => {
 });
 
 test("the button never says on when no message can come", async () => {
-  const refused = (method: string) => (method === "GET" ? curio(method) : new Response(null, { status: 410 }));
+  const refused = (method: string) => (method === "GET" ? curio(method) : new Response("web.push.apple.com answered 400", { status: 410 }));
   const b = await browser(refused);
   await b.tap();
-  expect([b.subscribed(), b.button(), b.says()]).toEqual([false, "Notify me when a new page is ready", expect.stringContaining("did not work")]);
+  expect([b.subscribed(), b.button(), b.says()]).toEqual([false, "Notify me when a new page is ready", expect.stringMatching(/did not work.*answered 400$/)]);
   const lost = await browser(refused, { known: true }); // Curio lost its database, so it does not know this phone
   expect([lost.subscribed(), lost.button()]).toEqual([false, "Notify me when a new page is ready"]);
   const hiccup = await browser((method) => (method === "GET" ? curio(method) : new Response(null, { status: 500 })), { known: true });

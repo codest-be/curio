@@ -31,7 +31,7 @@
     const answer = await ask("PUT", subscription);
     if (answer.ok) return (device = subscription);
     if (answer.status === 410) await subscription.unsubscribe();
-    throw new Error(`status ${answer.status}`);
+    throw new Error((await answer.text()) || `Curio answered ${answer.status}`);
   };
 
   const load = async () => {
@@ -62,7 +62,7 @@
     if (!button || button.getAttribute("aria-busy")) return;
     button.setAttribute("aria-busy", "true");
     problem = "";
-    await (device ? turnOff() : turnOn()).catch(() => (problem = "That did not work. Check that this device is online, then try again."));
+    await (device ? turnOff() : turnOn()).catch((e) => (problem = `That did not work, so try again in a moment. What went wrong: ${e.message}`));
     button.removeAttribute("aria-busy");
     paint();
   });

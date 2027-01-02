@@ -47,7 +47,9 @@ async function notifications(workspace: string, req: Request, post: typeof guard
     try {
       if (!device) return Response.json({ key: publicKey(db) }, { headers });
       if (req.method === "DELETE") return removeDevice(db, device.endpoint), new Response(null, { status: 204, headers });
-      return new Response(null, { status: { on: 204, refused: 410, "try later": 502 }[await addDevice(db, device, new Date(), post)], headers });
+      const { status, problem } = await addDevice(db, device, new Date(), post);
+      if (problem) console.error(`notifications: ${problem}`);
+      return new Response(problem || null, { status, headers });
     } finally {
       db.close();
     }
