@@ -4,6 +4,7 @@ What changed for the person who uses Curio, newest first. The section of a versi
 
 ## 0.2.0
 
+- **Save any blog article** with `curio save <address>`. It appears under Saved on all your devices, and Curio follows that blog from then on. Claude can do it for you.
 - **A video keeps playing while you move through Curio.** Away from its own page it floats in the corner, with a link back and a way to close it. Starting an episode closes the video.
 - **Articles open in a new tab**, so your page, and what plays on it, stays open.
 - **History** lists the episodes and videos you played, the latest first, with what you did not finish on top. Tap an unfinished episode and it goes on where you stopped.

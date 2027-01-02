@@ -30,7 +30,7 @@ export type Verdict = {
   item: Item;
   score: number;
   rule: Rule | null;
-  outcome: "picked" | "muted" | "over the cap" | "enough from this source";
+  outcome: "picked" | "muted" | "over the cap" | "enough from this source" | "saved by you";
 };
 
 export type WriteUp = { itemId: string; inShort: string; takeaways: string[] };

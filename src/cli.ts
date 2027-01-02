@@ -18,12 +18,13 @@ Usage: curio <command> [options]
   setup [dir]       ask what you like, make the first page and open it
   init <dir>        make a workspace: sources.txt, rules.txt, CLAUDE.md
   find <url>        find a site's feeds; prints lines to paste into sources.txt
+  save <url>        put one blog article under Saved, and follow its blog
   up                fetch, pick, write up and build today's page (safe to repeat)
   open              open today's page in your browser
   schedule on|off   make the page every morning, or stop doing that
   share on|off      show the page to your own devices on Tailscale (Linux), or stop
   serve <port>      show the page on this machine only; share uses this
-  keep <query>      put a pick in kept.txt: its place on today's page (1 is the lead) or a title
+  keep <query>      note a pick in kept.txt, a text list: its place on today's page (1 is the lead) or a title
   explain <query>   why an item was picked or left out (id prefix, title, source or URL)
   reference         print every valid line for rules.txt
   workflow          what to do next in this workspace, as exact commands
@@ -48,8 +49,9 @@ const COMMAND_HELP: Record<string, string> = {
   serve: "curio serve <port> [--dir <folder>]\n  Serves site/ and the saved list at http://127.0.0.1:<port>/ until you stop it. Other machines cannot reach it.",
   init: "curio init <dir>\n  Makes <dir> with sources.txt, rules.txt and CLAUDE.md. Refuses to touch a folder that is already a workspace.",
   find: "curio find <url> [--json]\n  Looks for the feeds of a site. Prints one line per feed: `<feed url> # <title>`. Paste the ones you want into sources.txt.\n  Exit 1 when none is found.",
+  save: "curio save <url> [--dir <folder>]\n  Takes the address of one blog article. It goes to Saved > To read and is not picked for your page.\n  Finds the blog's feed and adds it to sources.txt without asking; new posts compete for a place as usual.\n  This is the Saved list of the page. `curio keep` is something else: it notes a pick in kept.txt.",
   up: "curio up [--fresh] [--dir <folder>] [--json]\n  Fetches your sources, picks today's items by the rules in rules.txt, asks Claude for the short write-ups, builds site/.\n  Running it again the same day only retries missing write-ups and rebuilds the page; --fresh re-picks.\n  Reads rules.txt first, so a typo fails before any network call. Exit 3 if another run is in progress.",
-  keep: "curio keep <query>\n  Query is a place on today's page (1 is the lead, 2 the first row), or part of a title from any edition.\n  Adds its address and title to kept.txt. Nothing else changes: it does not steer your picks.",
+  keep: "curio keep <query>\n  Query is a place on today's page (1 is the lead, 2 the first row), or part of a title from any edition.\n  Adds its address and title to kept.txt. Nothing else changes: it does not steer your picks.\n  kept.txt is not the Saved list on your page. To put an article there: curio save <url>.",
   explain: "curio explain <query> [--json]\n  Query is an id prefix, part of a title, a source name or a URL. With several matches it lists them; narrow the query.\n  Says which rules.txt line decided the item, and suggests a line to change it.",
   reference: "curio reference\n  Prints the rules grammar, straight from the parser.",
   workflow: "curio workflow\n  Reads the workspace and prints the next commands: no workspace, no sources, invalid file, failing source, day not built, ready.",
@@ -271,7 +273,7 @@ async function setup(p: Parsed): Promise<number> {
 }
 
 function verdictLine(v: Verdict) {
-  const why = v.rule ? `by rules.txt line ${v.rule.line}: ${clean(v.rule.raw, 100)}` : "by no rule, only age and the limits";
+  const why = v.outcome === "saved by you" ? "you saved it with curio save, so it is not picked" : v.rule ? `by rules.txt line ${v.rule.line}: ${clean(v.rule.raw, 100)}` : "by no rule, only age and the limits";
   return { id: v.item.id, title: clean(v.item.title), source: clean(v.item.sourceName), outcome: v.outcome, score: Math.round(v.score * 10) / 10, rule: v.rule ? { line: v.rule.line, raw: clean(v.rule.raw, 100) } : null, why };
 }
 
@@ -338,6 +340,13 @@ export async function main(argv: string[]): Promise<number> {
         if (!p.json) say(`No feed found at ${clean(p.args[0]!, 120)}. Try the address of a post, or add the feed address by hand.`);
         return EXIT.problem;
       }
+      case "save": {
+        if (p.args.length !== 1) throw new Usage("save needs one address", "Example: curio save https://example.com/blog/a-post --dir ~/curio");
+        const ws = await workspaceOf(p);
+        const { save } = await import("./save.ts");
+        say((await save(ws, p.args[0]!, new Date())).join("\n"));
+        return EXIT.ok;
+      }
       case "setup":
         return await setup(p);
       case "open":
@@ -400,7 +409,7 @@ export async function main(argv: string[]): Promise<number> {
         return checks.some((c) => c.status === "fail") ? EXIT.problem : EXIT.ok;
       }
       default:
-        throw new Usage(`Unknown command "${clean(p.command)}"`, "Commands: setup, init, find, up, open, schedule, share, serve, keep, explain, reference, workflow, doctor, version. See: curio --help");
+        throw new Usage(`Unknown command "${clean(p.command)}"`, "Commands: setup, init, find, save, up, open, schedule, share, serve, keep, explain, reference, workflow, doctor, version. See: curio --help");
     }
   } catch (error) {
     const e = asUserError(error);

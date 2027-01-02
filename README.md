@@ -134,6 +134,8 @@ A typo fails with the file, the line, and the valid forms. Words match whole wor
 
 **To read it like an app on your phone**, open the address that `curio share on` prints and add it to your home screen ([how](docs/run-daily.md#a-linux-machine-that-is-always-on)). The icon always opens today. At the foot of that page you can turn on a notification for when a new page is ready.
 
+**To read an article you found elsewhere**, run `curio save <its address>`, or ask Claude to save it. It goes under Saved, and Curio follows that blog from then on.
+
 **To ask about it**, open Claude Code in your Curio folder: "what did this week's picks say about databases?" It reads the pages that are there. For an article that is the summary, not the full text.
 
 ## Commands
@@ -147,8 +149,9 @@ A typo fails with the file, the line, and the valid forms. Words match whole wor
 | `serve <port>` | shows the page on this machine only, with your saved list and places |
 | `init <dir>` | makes a workspace: `sources.txt`, `rules.txt`, `CLAUDE.md` |
 | `find <url>` | finds the feeds of a site |
+| `save <url>` | puts one blog article under Saved, and follows its blog |
 | `up [--fresh]` | fetch, pick, write up, build. Safe to repeat; `--fresh` picks again |
-| `keep <query>` | puts a pick in `kept.txt`: its place on the page, or a piece of its title |
+| `keep <query>` | notes a pick in `kept.txt`, a text list: its place on the page, or a piece of its title |
 | `explain <query>` | which rule line decided an item |
 | `reference` | every valid line for `rules.txt` |
 | `workflow` | the next step, as exact commands |
@@ -188,7 +191,7 @@ The installer may have added a line with `.local/bin` to your shell's start file
 - You read articles on the publisher's site. Curio gives you the overview and the links. Episodes and videos play in Curio, next to their transcript when there is one.
 - A podcast is summarised only when its feed links to a transcript, and a video only when YouTube has captions ([how Curio gets them](docs/listen.md#youtube-captions)). Otherwise you see the show notes, labelled so, unless you let a transcription service or your own machine listen: [docs/listen.md](docs/listen.md).
 - "Read" is only the browser's visited-link colour, per browser.
-- Saved is one list for all your devices when they open the page that `curio serve` or `curio share` shows. A page opened from disk keeps its own list in that browser, and clearing the browser's data clears it. It holds only items that were on a page, as a pick or in the list of what was left out.
+- Saved is one list for all your devices when they open the page that `curio serve` or `curio share` shows. A page opened from disk keeps its own list in that browser, and clearing the browser's data clears it. It holds what was on a page, as a pick or in the list of what was left out, and the blog articles you gave `curio save`. That takes no podcasts or videos, and no page that needs a login.
 - Write-ups need a signed-in `claude`. Without one you get teasers, in one plain list.
 - Until something has listened to a podcast, the opening of the day knows only its show notes.
 - `keep` writes a line in a text file, no more: it does not change what is picked, and that file is not the Saved list.

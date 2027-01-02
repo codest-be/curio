@@ -12,7 +12,7 @@ create table if not exists items (
   id text primary key, url text not null, source_url text not null, source_name text not null,
   title text not null, teaser text not null, text text not null, kind text not null,
   minutes integer, published_at text, first_seen_at text not null,
-  transcript_url text, audio_url text, transcript text, unheard text
+  transcript_url text, audio_url text, transcript text, unheard text, by_hand text
 );
 create index if not exists items_seen on items(first_seen_at);
 create table if not exists editions (
@@ -77,7 +77,7 @@ export function openDb(workspace: string): Database {
   db.run("pragma journal_mode = wal");
   db.run("pragma foreign_keys = on");
   for (const statement of SCHEMA.split(";").filter((s) => s.trim())) db.run(statement);
-  const later = { items: ["transcript_url", "audio_url", "transcript", "unheard"], editions: ["day_json"] };
+  const later = { items: ["transcript_url", "audio_url", "transcript", "unheard", "by_hand"], editions: ["day_json"] };
   for (const [table, columns] of Object.entries(later)) {
     const have = new Set((db.query(`pragma table_info(${table})`).all() as { name: string }[]).map((c) => c.name));
     for (const column of columns) if (!have.has(column)) db.run(`alter table ${table} add column ${column} text`);
