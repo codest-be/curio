@@ -1,7 +1,7 @@
 ---
 name: curio
 description: Change what a person's daily Curio reading page shows, or fix its sources. Use when they say things like "less sport", "more rust", "mute crypto", "why is this on my page", "add this blog", "save this article", "keep the second one", or "rebuild today". Works in a folder made by `curio init`.
-allowed-tools: Bash(curio workflow*), Bash(curio reference), Bash(curio explain *), Bash(curio save *), Bash(curio keep *), Bash(curio up*), Bash(curio doctor*)
+allowed-tools: Bash(curio workflow*), Bash(curio reference), Bash(curio explain *), Bash(curio keep *), Bash(curio up*), Bash(curio doctor*)
 ---
 
 # Curio
