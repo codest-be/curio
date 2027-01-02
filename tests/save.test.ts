@@ -166,3 +166,45 @@ test("saving a pick of today leaves it on the page when it is picked again", asy
   await put(ws, "/blog/low-water");
   expect(using(ws, (db) => candidates(db, new Date(), undefined, true).map((i) => i.title))).toContain("Low water");
 });
+
+// a blog that is followed under one address while its pages name another; every feed has the same title on purpose
+const twice = Bun.serve({
+  hostname: "127.0.0.1",
+  port: 0,
+  fetch(req): Response {
+    const { pathname } = new URL(req.url);
+    if (pathname.startsWith("/post/")) return new Response(html("Slack water", words("Slack water"), `<link rel="alternate" type="application/rss+xml" href="${decodeURIComponent(pathname.slice(6))}">`), { headers: { "content-type": "text/html" } });
+    return new Response(rss([]), { headers: { "content-type": "application/rss+xml" } });
+  },
+});
+afterAll(() => void twice.stop(true));
+const named = async (followed: string, linked: string, storedName?: string) => {
+  const site = `http://127.0.0.1:${twice.port}`;
+  const ws = workspace(`${site}${followed} # My words\n`);
+  if (storedName) using(ws, (db) => db.run("insert into sources (url, name) values (?, ?)", [site + followed, storedName]));
+  const said = await save(ws, `${site}/post/${encodeURIComponent(linked)}`, new Date(), true);
+  return said[2]!.split(":")[0];
+};
+
+test.each([
+  ["/feed", "/feed.xml"],
+  ["/blog/rss.xml", "/blog/atom.xml"],
+  ["/feed/atom", "/feed/"],
+])("followed as %s, the page names %s: no second line", async (followed, linked) => {
+  expect(await named(followed, linked)).toBe("Already followed");
+});
+
+test("followed under a file of its own name in the same folder: the stored feed name settles it", async () => {
+  expect(await named("/posts.atom", "/feed.xml", "Harbour")).toBe("Already followed");
+});
+
+test.each([
+  ["/feed?sectionId=1", "/feed"],
+  ["/feed", "/feed?tag=1"],
+  ["/tag/x/rss", "/rss"],
+  ["/aspire/feed/", "/feed/"],
+  ["/show-a", "/show-b"],
+  ["/show-a/rss", "/show-b/rss"],
+])("followed %s is not %s", async (followed, linked) => {
+  expect(await named(followed, linked, followed.startsWith("/show") ? "Another show" : "Harbour")).toBe("Added to sources.txt");
+});

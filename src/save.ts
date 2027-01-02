@@ -32,6 +32,21 @@ function address(input: string): string {
   return full;
 }
 
+const USUAL = /^((feed|rss|atom)(\.(xml|rss|atom))?|index\.(xml|rss|atom))$/i;
+
+/** The same blog under another address of its feed: same site and query, same folder, and a usual file name or the same feed name. */
+function sameBlog(a: { url: string; name?: string | null }, b: { url: string; name?: string | null }): boolean {
+  const parts = ({ url }: { url: string }) => {
+    const path = new URL(url).pathname.split("/").filter(Boolean);
+    let end = path.length;
+    while (end && USUAL.test(path[end - 1]!)) end--;
+    const usual = end < path.length;
+    return { site: host(url) + new URL(url).search, folder: path.slice(0, usual ? end : -1).join("/"), usual };
+  };
+  const [x, y] = [parts(a), parts(b)];
+  return x.site === y.site && x.folder === y.folder && ((x.usual && y.usual) || (!!a.name && a.name === b.name));
+}
+
 async function article(url: string, allowPrivate: boolean) {
   const shown = clean(bare(url), 120);
   let page;
@@ -98,6 +113,8 @@ export async function save(ws: string, input: string, now: Date, allowPrivate = 
     const feeds = followed ? [] : await findFeeds(page?.url ?? item!.url, allowPrivate);
     const have = new Map(sources.map((s) => [itemId(s.url), s]));
     followed ??= feeds.map((f) => have.get(itemId(f.url))).find((s) => s !== undefined);
+    const storedName = (url: string) => (db.query("select name from sources where url = ?").get(url) as { name: string | null } | null)?.name;
+    followed ??= sources.find((s) => feeds.some((f) => sameBlog({ url: s.url, name: storedName(s.url) }, { url: f.url, name: f.title })));
     const found = followed ? undefined : feeds[0];
     const feed = followed?.url ?? found?.url;
 
@@ -112,7 +129,7 @@ export async function save(ws: string, input: string, now: Date, allowPrivate = 
       if (entry) item = stored([entry.url]);
     }
 
-    const followedName = followed && (followed.label ?? (db.query("select name from sources where url = ?").get(followed.url) as { name: string | null } | null)?.name);
+    const followedName = followed && (followed.label ?? storedName(followed.url));
     const isNew = db.transaction(() => {
       if (!item) {
         const of = entry?.url ?? page!.url;
